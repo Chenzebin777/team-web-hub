@@ -2,6 +2,10 @@
 
 汇总站有自己的 Git 仓库。成员可以继续维护各自的网页和仓库，汇总站负责维护统一入口。
 
+## 申请加入
+
+登录 GitHub 后，[提交加入申请](https://github.com/Chenzebin777/team-web-hub/issues/new?template=join.yml)。申请会显示在仓库的 Issues 中。维护者审核后会发出协作者邀请，接受邀请即可提交网页。
+
 ## 收录一个网页
 
 在 `members/` 下为每个人建一个目录。目录名使用小写字母、数字和连字符，例如 `members/zhang-san/`。每个人维护自己目录里的 `pages.json`，可以登记多条网页。

@@ -1,0 +1,14 @@
+name: 申请加入科创网页汇
+description: 向仓库维护者申请协作者权限
+title: '申请加入科创网页汇'
+body:
+  - type: markdown
+    attributes:
+      value: 申请和提交者的 GitHub 用户名会公开显示。维护者审核后会发送协作者邀请。
+  - type: textarea
+    id: contribution
+    attributes:
+      label: 想收录的网页
+      description: 简单说明你准备提交的项目、演示或笔记。
+    validations:
+      required: true
