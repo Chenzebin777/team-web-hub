@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="回看 SCOPE 本地训练模型的一轮二维仿真。">
+  <title>SCOPE 多无人机仿真回放</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="record.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="page-width header-row">
+      <a href="../../../index.html">科创网页汇</a>
+      <span>实验演示</span>
+    </div>
+  </header>
+  <main class="page-width">
+    <div class="intro">
+      <h1>SCOPE 多无人机仿真回放</h1>
+      <p>回看本地从头训练到第 10001 回合的模型，观察这一轮仿真的轨迹和指标。</p>
+    </div>
+
+    <div class="layout">
+      <section class="panel trajectory" aria-labelledby="trajectoryTitle">
+        <div class="panel-header">
+          <h2 id="trajectoryTitle">协同围捕轨迹</h2>
+          <output id="recordStatus"></output>
+        </div>
+        <canvas id="world" width="900" height="900" aria-label="四架无人机与移动障碍物的二维轨迹"></canvas>
+        <div class="legend" id="trajectoryLegend"></div>
+        <p class="secondary">斜线圆形表示障碍物。</p>
+      </section>
+
+      <section class="panel player" aria-labelledby="playerTitle">
+        <h2 id="playerTitle">回放控制</h2>
+        <div class="playback-buttons">
+          <button id="playbackToggle" class="primary" type="button">播放</button>
+          <button id="previousStep" type="button">后退一步</button>
+          <button id="nextStep" type="button">前进一步</button>
+        </div>
+        <div class="timeline-label">
+          <label for="timeline">回放进度</label>
+          <output id="stepLabel"></output>
+        </div>
+        <input id="timeline" type="range" min="0" step="1" value="0">
+        <dl class="stats">
+          <div><dt>仿真时间</dt><dd id="timeValue">—</dd></div>
+          <div><dt>累计团队奖励</dt><dd id="rewardValue">—</dd></div>
+          <div><dt>每机累计安全代价</dt><dd id="costValue">—</dd></div>
+          <div><dt>随机种子</dt><dd id="seedValue">—</dd></div>
+        </dl>
+        <p class="secondary">拖动进度条可定位到任意已记录的仿真步。</p>
+      </section>
+
+      <section class="panel charts" aria-labelledby="chartsTitle">
+        <h2 id="chartsTitle">逐步指标</h2>
+        <div class="agent-plots">
+          <div class="agent-plot"><h3>目标距离</h3><canvas id="distancePlot" width="560" height="300" aria-label="目标距离"></canvas><output class="plot-hint" id="distancePlotHint"></output></div>
+          <div class="agent-plot"><h3>飞行速度</h3><canvas id="speedPlot" width="560" height="300" aria-label="飞行速度"></canvas><output class="plot-hint" id="speedPlotHint"></output></div>
+          <div class="agent-plot"><h3>障碍物净间距</h3><canvas id="clearancePlot" width="560" height="300" aria-label="障碍物净间距"></canvas><output class="plot-hint" id="clearancePlotHint"></output></div>
+          <div class="agent-plot"><h3>累计奖励</h3><canvas id="agentRewardPlot" width="560" height="300" aria-label="每架无人机的累计奖励"></canvas><output class="plot-hint" id="agentRewardPlotHint"></output></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

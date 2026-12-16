@@ -1,0 +1,11 @@
+{
+  "member": "Chenzebin777",
+  "pages": [
+    {
+      "title": "SCOPE 多无人机仿真回放",
+      "category": "实验演示",
+      "description": "回放本地训练模型的一轮仿真，逐步检查轨迹、障碍物位置、速度和奖励。",
+      "path": "scope-replay/index.html"
+    }
+  ]
+}
