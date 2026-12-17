@@ -18,6 +18,7 @@ from team_access import TeamAccess
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CLOUD_TEAM_ACCESS = Path("/etc/secrets/scope-team-access.json")
 RUNS_PATH = "/api/scope/runs"
 RUN_PARAMETERS = {"seed", "obstacle_speed", "obstacles", "delta", "horizon", "fps"}
 FRAME_METRICS = (
@@ -276,9 +277,10 @@ def main():
     try:
         if args.cloud:
             secret = os.environ.get("SCOPE_TEAM_ACCESS")
-            if not secret:
-                parser.error("set SCOPE_TEAM_ACCESS as a runtime secret before starting the cloud service")
-            access = TeamAccess(json.loads(secret))
+            if secret:
+                access = TeamAccess(json.loads(secret))
+            else:
+                access = TeamAccess.from_file(CLOUD_TEAM_ACCESS)
         else:
             access = TeamAccess.from_file(args.team_access) if args.team_access else None
         port = args.port if args.port is not None else int(os.environ.get("PORT", "7860") if args.cloud else "8792")

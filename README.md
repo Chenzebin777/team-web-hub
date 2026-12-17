@@ -82,6 +82,6 @@ py -3.12 -B start.py --share --members member-one member-two
 
 仓库根目录的 `Dockerfile` 会构建前端、安装 CPU 仿真依赖，并下载固定版本的 SCOPE 和作者预训练权重。部署到云端后，网页和仿真 API 由同一个 HTTPS 网址提供。
 
-在 Render 中用此仓库创建 Docker Web Service。使用 `render.yaml` 的配置，或手动将健康检查路径设为 `/readyz`。将已有的 `team-access.json` 内容填入服务的环境变量 `SCOPE_TEAM_ACCESS`。该文件位于 Windows 的 `%LOCALAPPDATA%\ScopeTeamHub`，只包含账号和口令摘要。分发给成员的明文口令留在本机。
+在 Render 中用此仓库创建 Docker Web Service。使用 `render.yaml` 的配置，或手动将健康检查路径设为 `/readyz`。在 Render 的 Secret Files 中将已有的 `team-access.json` 上传为 `scope-team-access.json`。通过 Blueprint 配置时，也可以把该文件内容设为 `SCOPE_TEAM_ACCESS` 环境变量。该文件位于 Windows 的 `%LOCALAPPDATA%\ScopeTeamHub`，只包含账号和口令摘要。分发给成员的明文口令留在本机。
 
 服务上线后，使用平台分配的 `onrender.com` 地址。组员继续使用各自的账号和口令。免费实例闲置后会休眠，下一次访问时自动启动。服务每次运行一轮，用户可在网页下载本轮 JSON。
