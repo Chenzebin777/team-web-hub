@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在科创网页汇切换和查看团队项目。">
+  <title>项目演示 · 科创网页汇</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="projects.js"></script>
+</head>
+<body class="project-view">
+  <header class="site-header">
+    <nav class="wrap project-toolbar" aria-label="演示导航">
+      <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"></span>科创网页汇</a>
+      <label class="project-picker" for="project-select">
+        <span>切换演示</span>
+        <select id="project-select" disabled></select>
+      </label>
+      <a id="project-direct" class="project-direct" target="_blank" rel="noopener" hidden>单独打开</a>
+    </nav>
+  </header>
+  <main class="project-stage">
+    <iframe id="project-page" hidden></iframe>
+    <section id="project-message" class="wrap project-message" aria-live="polite">
+      <h1 id="project-title">项目演示</h1>
+      <p id="project-note">选择一个演示。</p>
+      <a id="project-external" class="button button-primary" target="_blank" rel="noopener" hidden>打开成员网站</a>
+    </section>
+  </main>
+</body>
+</html>

@@ -7,13 +7,15 @@ function getEntryUrl(value) {
   return new URL(value, document.baseURI);
 }
 
-const websites = catalog.map(entry => ({ ...entry, url: getEntryUrl(entry.url) }));
+const websites = catalog.map(entry => ({ ...entry, path: entry.url, url: getEntryUrl(entry.url) }));
 
 function makeCard(entry) {
   const item = document.createElement('li');
   const link = document.createElement('a');
   link.className = 'entry-card';
-  link.href = entry.url.href;
+  const project = new URL('projects.html', document.baseURI);
+  project.searchParams.set('project', entry.path);
+  link.href = project.href;
 
   const label = document.createElement('span');
   label.className = 'entry-tag';

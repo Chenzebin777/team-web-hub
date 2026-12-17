@@ -50,7 +50,7 @@ start.py     准备依赖并启动前后端
 
 在站点仓库根目录运行 `node build.mjs`（需要 Node.js 22 或更高版本），再打开 `dist/index.html`。构建会汇总所有成员的网页，并复制各自的静态资源。`dist/` 是可发布的静态站点目录，由构建生成。
 
-成员把网页文件和 `pages.json` 一起提交到 GitHub，合并到 `main` 后，在 Render 的服务页选择 **Manual Deploy → Deploy latest commit**。发布后，汇总站首页会显示新入口，每个站内演示可以用自己的链接直接访问。需要独立 Python 或 Node.js 后端的演示，可把服务部署在自己的网址，再通过 `url` 登记到同一个首页。
+成员把网页文件和 `pages.json` 一起提交到 GitHub，合并到 `main` 后，在 Render 的服务页选择 **Manual Deploy → Deploy latest commit**。发布后，汇总站首页会显示新入口。打开一个项目后，可以在顶部切换演示，也可以单独打开当前项目。需要独立 Python 或 Node.js 后端的演示，可把服务部署在自己的网址，再通过 `url` 登记到同一个首页。
 
 ## 运行 SCOPE 仿真实验
 
