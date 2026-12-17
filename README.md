@@ -2,13 +2,24 @@
 
 汇总站有自己的 Git 仓库。成员可以继续维护各自的网页和仓库，汇总站负责维护统一入口。
 
+## 目录结构
+
+```text
+frontend/
+  web/       团队首页的 HTML、CSS 和 JavaScript
+  members/   成员网页、仿真回放及首页目录配置
+backend/
+  server.py  Python 仿真接口和网站服务
+build.mjs    构建前端，输出到 dist/
+```
+
 ## 申请加入
 
 登录 GitHub 后，[提交加入申请](https://github.com/Chenzebin777/team-web-hub/issues/new?template=join.yml)。申请会显示在仓库的 Issues 中。维护者审核后会发出协作者邀请，接受邀请即可提交网页。
 
 ## 收录一个网页
 
-在 `members/` 下为每个人建一个目录。目录名使用小写字母、数字和连字符，例如 `members/zhang-san/`。每个人维护自己目录里的 `pages.json`，可以登记多条网页。
+在 `frontend/members/` 下为每个人建一个目录。目录名使用小写字母、数字和连字符，例如 `frontend/members/zhang-san/`。每个人维护自己目录里的 `pages.json`，可以登记多条网页。
 
 ```json
 {
@@ -30,7 +41,7 @@
 ```
 
 - 已上线的网页填写 `url`。需要后端服务的项目可以独立部署并登记网址。
-- 本地静态网页放在自己的 `site/` 目录下，保留图片、样式和脚本的相对路径。上面第二条例子的文件路径是 `members/zhang-san/site/experiment/index.html`。
+- 本地静态网页放在自己的 `site/` 目录下，保留图片、样式和脚本的相对路径。上面第二条例子的文件路径是 `frontend/members/zhang-san/site/experiment/index.html`。
 - 网页标题 `title` 必填。`category` 和 `description` 可选。每条网页选择填写 `url` 或 `path`。
 - 成员可以在自己的分支提交改动，再请仓库维护者合并。
 
@@ -48,7 +59,7 @@
 
 ```powershell
 node build.mjs
-python -B server.py --scope-repo "C:/path/to/SCOPE" --checkpoint "D:/path/to/checkpoint" --port 8792
+python -B backend/server.py --scope-repo "C:/path/to/SCOPE" --checkpoint "D:/path/to/checkpoint" --port 8792
 ```
 
 SCOPE 目录须包含本地复现用的 `repro/interactive_server.py`。检查点目录须包含 `DLinear.pt` 和 `UAV_Round_up/`，由运行服务的人从可信来源准备。

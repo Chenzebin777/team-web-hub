@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 RUNS_PATH = "/api/scope/runs"
 RUN_PARAMETERS = {"seed", "obstacle_speed", "obstacles", "delta", "horizon"}
 MAX_BODY_BYTES = 1024

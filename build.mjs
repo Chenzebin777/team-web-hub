@@ -3,7 +3,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const members = join(root, 'members');
+const frontend = join(root, 'frontend');
+const members = join(frontend, 'members');
 const dist = join(root, 'dist');
 const staging = await mkdtemp(join(root, '.build-'));
 const output = join(staging, 'dist');
@@ -48,7 +49,7 @@ async function entryUrl(page, site, memberId, context) {
 }
 
 async function build() {
-  await cp(join(root, 'web'), output, { recursive: true });
+  await cp(join(frontend, 'web'), output, { recursive: true });
   const catalog = [];
   const directories = (await readdir(members, { withFileTypes: true }))
     .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
@@ -59,7 +60,7 @@ async function build() {
       throw new Error(`成员目录名 ${memberId} 需要使用小写字母、数字和连字符。`);
     }
     const base = join(members, memberId);
-    const context = `members/${memberId}/pages.json`;
+    const context = `frontend/members/${memberId}/pages.json`;
     const data = JSON.parse(await readFile(join(base, 'pages.json'), 'utf8').then(text => text.replace(/^\uFEFF/, '')));
     const member = readString(data?.member, 'member', context);
     if (!Array.isArray(data.pages)) throw new Error(`${context} 需要填写 pages 数组。`);
