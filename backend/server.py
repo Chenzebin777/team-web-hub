@@ -16,32 +16,41 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS_PATH = "/api/scope/runs"
-RUN_PARAMETERS = {"seed", "obstacle_speed", "obstacles", "delta", "horizon"}
+RUN_PARAMETERS = {"seed", "obstacle_speed", "obstacles", "delta", "horizon", "fps"}
+FRAME_METRICS = (
+    "step", "width", "height", "jamming_radius", "cost_per_agent", "reward_sum",
+    "strict_calls", "qp_failures", "global_collision_counter", "strict_step",
+)
 MAX_BODY_BYTES = 1024
 MAX_RESULTS = 4
+
+
+def replay_frame(frame):
+    return {
+        **{key: frame[key] for key in FRAME_METRICS},
+        "hunters": [
+            {key: agent[key] for key in ("pos", "radius", "sensor")}
+            for agent in frame["hunters"]
+        ],
+        "targets": [
+            {key: agent[key] for key in ("pos", "interference", "threshold")}
+            for agent in frame["targets"]
+        ],
+        "obstacles": [
+            {key: item[key] for key in ("pos", "radius", "vel")}
+            for item in frame["obstacles"]
+        ],
+    }
 
 
 def to_replay(result):
     return {
         "seed": result["config"]["seed"],
-        "fps": 15,
+        "fps": result["config"]["fps"],
+        "config": result["config"],
         "status": result["status"],
         "series": result["series"],
-        "frames": [
-            {
-                "step": frame["step"],
-                "width": frame["width"],
-                "height": frame["height"],
-                "jamming_radius": frame["jamming_radius"],
-                "hunters": [{"pos": agent["pos"]} for agent in frame["hunters"]],
-                "targets": [{"pos": agent["pos"]} for agent in frame["targets"]],
-                "obstacles": [
-                    {"pos": item["pos"], "radius": item["radius"]}
-                    for item in frame["obstacles"]
-                ],
-            }
-            for frame in result["frames"]
-        ],
+        "frames": [replay_frame(frame) for frame in result["frames"]],
     }
 
 
@@ -63,16 +72,21 @@ class SimulationRuns:
             return bool(self.worker.view.get("model_ready"))
 
     def start(self, params):
-        if not isinstance(params, dict) or params.keys() - RUN_PARAMETERS:
+        if not isinstance(params, dict) or params.keys() - RUN_PARAMETERS - {"replace"}:
             raise ValueError("只接受页面列出的实验参数。")
-        config = self.worker.validate({"seed": 14, **params, "fps": 30})
+        config = self.worker.validate({"seed": 14, **{key: params[key] for key in params if key != "replace"}})
+        replace = params.get("replace")
+        if replace is not None and not isinstance(replace, str):
+            raise ValueError("回合编号无效。")
         with self.worker.lock:
             self.refresh()
-            if self.active is not None:
+            if self.active is not None and self.active != replace:
                 return {"error": "已有一轮仿真正在运行，请稍后重试。"}, HTTPStatus.CONFLICT
             if not self.ready():
                 return {"error": "仿真模型暂未就绪。"}, HTTPStatus.SERVICE_UNAVAILABLE
             self.worker.request_run(config)
+            if self.active is not None:
+                self.finish({"status": "stopped"})
             self.active = uuid4().hex
             return {"id": self.active}, HTTPStatus.ACCEPTED
 
@@ -97,6 +111,9 @@ class SimulationRuns:
             payload = {"status": "error", "error": "本轮仿真失败，请重新运行。"}
         else:
             return
+        self.finish(payload)
+
+    def finish(self, payload):
         self.finished[self.active] = payload
         self.active = None
         if len(self.finished) > MAX_RESULTS:
@@ -110,11 +127,32 @@ class SimulationRuns:
             if run_id != self.active:
                 return {"error": "找不到这一轮仿真。"}, HTTPStatus.NOT_FOUND
             state = self.worker.view
+            frame = state["frame"]
             return {
                 "status": state["status"],
-                "step": (state["frame"] or {}).get("step", 0),
+                "step": frame["step"] if frame else 0,
                 "horizon": state["config"]["horizon"],
+                "config": state["config"],
+                "frame": replay_frame(frame) if frame else None,
+                "series": state["series"],
             }, HTTPStatus.OK
+
+    def control(self, run_id, action):
+        with self.worker.lock:
+            self.refresh()
+            if self.active != run_id:
+                return {"error": "该回合已经结束或不可用。"}, HTTPStatus.CONFLICT
+            control = self.worker.control
+            if action == "stop":
+                control.update(generation=control["generation"] + 1, pending=None, paused=False)
+                self.worker.view.update(status="stopped")
+                self.finish({"status": "stopped"})
+            else:
+                control["paused"] = action == "pause"
+                if self.worker.view["status"] in ("running", "paused"):
+                    self.worker.view["status"] = "paused" if control["paused"] else "running"
+            self.worker.lock.notify_all()
+            return {"ok": True}, HTTPStatus.OK
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -155,7 +193,10 @@ class Handler(SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
-        if urlsplit(self.path).path != RUNS_PATH:
+        path = urlsplit(self.path).path
+        parts = path.removeprefix(RUNS_PATH + "/").split("/")
+        control = path.startswith(RUNS_PATH + "/") and len(parts) == 2 and parts[1] in ("pause", "resume", "stop")
+        if path != RUNS_PATH and not control:
             self.send_json({"error": "接口不存在。"}, HTTPStatus.NOT_FOUND)
             return
         if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
@@ -169,7 +210,13 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < length <= MAX_BODY_BYTES:
                 self.send_json({"error": "请求大小超出范围。"}, HTTPStatus.BAD_REQUEST)
                 return
-            payload = self.server.runs.start(json.loads(self.rfile.read(length)))
+            params = json.loads(self.rfile.read(length))
+            if control:
+                if params != {}:
+                    raise ValueError("控制请求不接受参数。")
+                payload = self.server.runs.control(*parts)
+            else:
+                payload = self.server.runs.start(params)
         except (ValueError, OverflowError, RecursionError):
             self.send_json({"error": "参数无效，请检查取值。"}, HTTPStatus.BAD_REQUEST)
             return

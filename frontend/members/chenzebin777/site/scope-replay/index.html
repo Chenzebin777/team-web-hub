@@ -4,85 +4,97 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="运行和回看 SCOPE 二维仿真实验。">
-  <title>SCOPE 多无人机仿真实验</title>
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="record.js"></script>
-  <script defer src="app.js"></script>
+  <title>SCOPE 本地训练模型演示</title>
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script defer src="record.js?v=2"></script>
+  <script defer src="app.js?v=2"></script>
+  <script defer src="simulation.js?v=2"></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="page-width header-row">
-      <a href="../../../index.html">科创网页汇</a>
-      <span>实验演示</span>
-    </div>
-  </header>
-  <main class="page-width">
-    <div class="intro">
-      <h1>SCOPE 多无人机仿真实验</h1>
-      <p>调整实验参数，观察无人机轨迹、速度、安全间距与奖励的变化。</p>
-    </div>
+<header><div><h1>SCOPE 本地训练模型演示</h1><p>二维仿真 · 参数调整后运行新回合</p></div><a class="hub-link" href="../../../index.html">科创网页汇</a><span class="pill" id="badge">连接中</span></header>
+<main class="layout">
 
-    <div class="layout">
-      <section class="panel trajectory" aria-labelledby="trajectoryTitle">
-        <div class="panel-header">
-          <h2 id="trajectoryTitle">协同围捕轨迹</h2>
-          <output id="recordStatus"></output>
-        </div>
-        <canvas id="world" width="900" height="900" aria-label="四架无人机与移动障碍物的二维轨迹"></canvas>
-        <div class="legend" id="trajectoryLegend"></div>
-        <p class="secondary">斜线圆形表示障碍物。</p>
-      </section>
+<aside class="card"><h2>实验参数</h2><div class="field"><label for="seed">随机种子 <input id="seed" type="number" min="0" max="9999" value="14"></label></div>
 
-      <aside class="controls" aria-label="仿真与回放控制">
-      <section class="panel experiments" aria-labelledby="experimentTitle">
-        <h2 id="experimentTitle">实验参数</h2>
-        <p class="secondary" id="simulationStatus" role="status">正在检查仿真后端…</p>
-        <form id="experimentForm">
-          <fieldset id="experimentFields" class="experiment-fields" disabled>
-            <label for="simulationSeed">随机种子 <input id="simulationSeed" name="seed" type="number" min="0" max="9999" step="1" value="14" required></label>
-            <label for="simulationObstacles">障碍物数量 <input id="simulationObstacles" name="obstacles" type="number" min="1" max="12" step="1" value="7" required></label>
-            <label for="simulationSpeed">障碍物速度 <input id="simulationSpeed" name="obstacle_speed" type="number" min="0" max="0.06" step="0.001" value="0.020" required></label>
-            <label for="simulationDelta">严格 CBF 余量 δ <input id="simulationDelta" name="delta" type="number" min="0" max="0.21" step="0.01" value="0.06" required></label>
-            <label for="simulationHorizon">任务时限（步） <input id="simulationHorizon" name="horizon" type="number" min="10" max="400" step="1" value="400" required></label>
-            <button class="primary" type="submit">运行仿真</button>
-          </fieldset>
-        </form>
-      </section>
+<div class="field"><label for="delta">严格CBF余量 δ <b id="deltaValue">0.06</b></label><input id="delta" type="range" min="0" max="0.21" step="0.03" value="0.06"></div>
 
-      <section class="panel player" aria-labelledby="playerTitle">
-        <h2 id="playerTitle">回放控制</h2>
-        <p class="secondary record-source" id="recordSource"></p>
-        <div class="playback-buttons">
-          <button id="playbackToggle" class="primary" type="button">播放</button>
-          <button id="previousStep" type="button">后退一步</button>
-          <button id="nextStep" type="button">前进一步</button>
-          <button id="restoreExample" type="button" hidden>查看示例</button>
-        </div>
-        <div class="timeline-label">
-          <label for="timeline">回放进度</label>
-          <output id="stepLabel"></output>
-        </div>
-        <input id="timeline" type="range" min="0" step="1" value="0">
-        <dl class="stats">
-          <div><dt>仿真时间</dt><dd id="timeValue">—</dd></div>
-          <div><dt>累计团队奖励</dt><dd id="rewardValue">—</dd></div>
-          <div><dt>每机累计安全代价</dt><dd id="costValue">—</dd></div>
-          <div><dt>随机种子</dt><dd id="seedValue">—</dd></div>
-        </dl>
-        <p class="secondary">拖动进度条可定位到任意已记录的仿真步。</p>
-      </section>
-      </aside>
+<div class="field"><label for="obstacle_speed">障碍物速度 <b id="obstacle_speedValue">0.020</b></label><input id="obstacle_speed" type="range" min="0" max="0.06" step="0.005" value="0.02"></div>
 
-      <section class="panel charts" aria-labelledby="chartsTitle">
-        <h2 id="chartsTitle">逐步指标</h2>
-        <div class="agent-plots">
-          <div class="agent-plot"><h3>目标距离</h3><canvas id="distancePlot" width="560" height="300" aria-label="目标距离"></canvas><output class="plot-hint" id="distancePlotHint"></output></div>
-          <div class="agent-plot"><h3>飞行速度</h3><canvas id="speedPlot" width="560" height="300" aria-label="飞行速度"></canvas><output class="plot-hint" id="speedPlotHint"></output></div>
-          <div class="agent-plot"><h3>障碍物净间距</h3><canvas id="clearancePlot" width="560" height="300" aria-label="障碍物净间距"></canvas><output class="plot-hint" id="clearancePlotHint"></output></div>
-          <div class="agent-plot"><h3>累计奖励</h3><canvas id="agentRewardPlot" width="560" height="300" aria-label="每架无人机的累计奖励"></canvas><output class="plot-hint" id="agentRewardPlotHint"></output></div>
-        </div>
-      </section>
-    </div>
-  </main>
+<div class="field"><label for="obstacles">障碍物数量 <b id="obstaclesValue">7</b></label><input id="obstacles" type="range" min="1" max="12" step="1" value="7"></div>
+
+<div class="field"><label for="horizon">任务时限 <b id="horizonValue">400</b></label><input id="horizon" type="range" min="10" max="400" step="10" value="400"></div>
+
+<div class="field"><label for="fps">演示速度（步/秒上限）<b id="fpsValue">15</b></label><input id="fps" type="range" min="1" max="30" step="1" value="15"></div>
+
+<label class="check"><input type="checkbox" id="auto" checked> 修改参数后自动重新运行</label>
+
+<div class="buttons"><button class="primary" id="run">应用并运行</button><button id="reset">默认参数</button></div>
+
+<div class="buttons"><button id="pause">暂停</button><button id="resume">继续</button><button id="stop">停止</button></div><div id="toast" role="status"></div>
+<section class="demo-tools" aria-labelledby="demoToolsTitle">
+  <h3 id="demoToolsTitle">展示与导出</h3>
+  <div class="demo-tools-grid">
+    <button type="button" id="zoomTrajectory">放大轨迹</button>
+    <button type="button" id="jumpToPlots">查看曲线</button>
+    <button type="button" id="copyParameters">复制参数</button>
+    <button type="button" id="downloadRun" class="demo-tool-link">下载本轮</button>
+    <button type="button" id="replayLatest" disabled>回放最近</button>
+    <button type="button" id="previousFrame" disabled>后退一步</button>
+  </div>
+  <output id="demoToolStatus" class="demo-tool-status" aria-live="polite"></output>
+</section>
+
+
+<div class="notice">改种子会重新生成场景；速度为0时障碍物静止。δ仅在严格CBF分支被触发时影响动作。更换参数不保证每个回合都成功。</div>
+
+<p class="note">场景参数改变后，可能超出原策略训练分布。本界面用于机制演示，不替代论文中重新训练、多种子统计的敏感性实验。</p>
+
+</aside>
+
+
+<section class="card"><div class="statusline" id="message">正在连接本地推理服务…</div><div id="replayControls" class="replay-controls" hidden>
+  <label for="replayTimeline">回放进度 <output id="replayFrame"></output></label>
+  <input id="replayTimeline" type="range" min="0" max="0" step="1" value="0">
+  <div class="buttons">
+    <button type="button" id="replayToggle">播放</button>
+    <button type="button" id="stepBackward">后退一步</button>
+    <button type="button" id="stepForward">前进一步</button>
+    <button type="button" id="exitReplay">返回实时</button>
+  </div>
+</div>
+<div id="current" role="status"></div><div class="canvaswrap"><canvas id="world" width="900" height="900" class="trajectory-chart" aria-label="多无人机协同围捕轨迹"></canvas><div id="tooltip"></div></div><div class="legend trajectory-legend" id="trajectoryLegend"></div><label class="check"><input type="checkbox" id="sensors"> 显示传感半径和安全半径</label><div id="detail">点击斜线圆形，可以查看障碍物的位置、半径和速度。</div>
+<div id="agentPlots" class="agent-plots" tabindex="-1" aria-label="四架围捕机的实时指标">
+<div class="agent-plot"><h3>目标距离</h3><canvas id="distancePlot" width="560" height="300" aria-label="目标距离"></canvas><output class="plot-hint" id="distancePlotHint"></output></div>
+<div class="agent-plot"><h3>飞行速度</h3><canvas id="speedPlot" width="560" height="300" aria-label="飞行速度"></canvas><output class="plot-hint" id="speedPlotHint"></output></div>
+<div class="agent-plot"><h3>障碍物净间距</h3><canvas id="clearancePlot" width="560" height="300" aria-label="障碍物净间距"></canvas><output class="plot-hint" id="clearancePlotHint"></output></div>
+<div class="agent-plot"><h3>累计奖励</h3><canvas id="agentRewardPlot" width="560" height="300" aria-label="累计奖励"></canvas><output class="plot-hint" id="agentRewardPlotHint"></output></div>
+</div></section>
+
+
+<aside class="card metrics"><h2>当前回合</h2><div class="metric"><span>任务步数</span><strong id="steps">—</strong></div><div class="metric"><span>单回合每机累计代价</span><strong id="cost">—</strong></div><div class="metric"><span>累计团队奖励</span><strong id="reward">—</strong></div><div class="metric"><span>严格CBF调用次数</span><strong id="strict">—</strong></div><div class="metric"><span>基础/严格QP返回失败</span><strong id="qp">—</strong></div><div class="metric"><span>全局碰撞计数</span><strong id="collision">—</strong></div><div class="smalltitle">目标累计干扰量 <b id="interference">—</b></div><div class="progress"><span id="jam" style="width:0"></span></div><p class="note">全局碰撞计数包括目标机，且可能重复计数；任务成功不等于全程零碰撞。单回合成本不是多回合AC。</p>
+
+<div class="smalltitle">每机累计代价随步数变化</div><canvas class="chart" id="costChart" width="500" height="280"></canvas><div class="smalltitle">累计团队奖励随步数变化</div><canvas class="chart" id="rewardChart" width="500" height="280"></canvas><label class="check"><input id="compare" type="checkbox" checked> 虚线对比上一次完成的回合</label>
+
+<div class="smalltitle">当前数据来源</div><p class="note" id="modelSource">示例回放</p></aside>
+
+
+<section class="card bottom"><h2>最近完成的参数运行</h2><p class="note">这里列出本次打开网页后运行完成的回合。</p><table><thead><tr><th>种子</th><th>δ</th><th>障碍物</th><th>速度</th><th>结果</th><th>步数</th><th>每机成本</th><th>数据</th></tr></thead><tbody id="history"></tbody></table><p id="connection" role="status"></p></section>
+</main>
+
+
+<dialog id="trajectoryDialog" class="demo-dialog" aria-labelledby="trajectoryDialogTitle">
+  <div class="demo-dialog-bar"><h2 id="trajectoryDialogTitle">轨迹预览</h2>
+    <form method="dialog"><button autofocus>关闭</button></form>
+  </div>
+  <canvas id="zoomCanvas" width="900" height="900" aria-label="放大的实时无人机轨迹"></canvas>
+</dialog>
+
+<dialog id="parameterDialog" class="demo-dialog" aria-labelledby="parameterDialogTitle">
+  <div class="demo-dialog-bar"><h2 id="parameterDialogTitle">当前参数</h2>
+    <form method="dialog"><button>关闭</button></form>
+  </div>
+  <label for="parameterText">复制选中的 JSON 参数</label>
+  <textarea id="parameterText" readonly></textarea>
+</dialog>
 </body>
 </html>
