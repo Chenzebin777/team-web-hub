@@ -53,6 +53,15 @@ body { margin: 0; line-height: 1.55; }
 .legend canvas { width: 34px; height: 12px; }
 .secondary { font-size: 13px; margin: 8px 0 0; }
 .trajectory > .secondary { text-align: center; }
+.controls { min-width: 0; display: grid; gap: 15px; }
+.experiment-fields { display: grid; gap: 8px; border: 0; margin: 12px 0 0; padding: 0; }
+.experiment-fields label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.experiment-fields input {
+  width: 88px; padding: 4px 7px; border: 1px solid #2a5571; border-radius: 4px;
+  background: var(--plot); color: var(--text); font: inherit; font-variant-numeric: tabular-nums;
+}
+.experiment-fields input:disabled { opacity: .55; }
+.record-source { margin: 0 0 9px; }
 .playback-buttons { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 15px; }
 button {
   border: 1px solid #2a5571;
@@ -82,6 +91,6 @@ button:disabled { opacity: .45; cursor: default; }
 .plot-hint { display: block; min-height: 1.45em; color: var(--muted); font-size: 12px; }
 @media (max-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .player { grid-row: 1; }
+  .controls { grid-row: 1; }
 }
 @media (max-width: 510px) { .agent-plots { grid-template-columns: 1fr; } }

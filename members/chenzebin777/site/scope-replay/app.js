@@ -180,12 +180,12 @@ function drawAgentCharts(s) {
     const left = 76, top = 30, right = w - 29, bottom = h - 62;
     const rows = (s.series || []).filter(row => Number.isFinite(row.time) && Array.isArray(row[plot.key]));
     const reference = plot.reference?.(s);
-    const values = replayRecord.series.flatMap(row => row[plot.key]);
+    const values = currentRecord.series.flatMap(row => row[plot.key]);
     if (Number.isFinite(reference)) values.push(reference);
     const low = Math.min(0, ...values);
     const maximum = Math.max(0, ...values);
     const high = maximum + (maximum - low || 1) * .10;
-    const lastTime = replayRecord.series[replayRecord.series.length - 1].time;
+    const lastTime = currentRecord.series.at(-1).time;
     const endTime = Math.max(5, Math.ceil(lastTime / 5) * 5);
     const x = time => left + time / endTime * (right - left);
     const y = value => bottom - (value - low) / (high - low) * (bottom - top);
@@ -229,25 +229,25 @@ function drawAgentCharts(s) {
   }
 }
 
-const lastIndex = replayRecord.frames.length - 1;
 const timeline = $('timeline');
-timeline.max = lastIndex;
+let currentRecord = replayRecord;
+let lastIndex = currentRecord.frames.length - 1;
 let frameIndex = lastIndex;
 let playbackTimer = null;
 
 function drawReplay() {
-  const sample = replayRecord.series[frameIndex];
-  const frame = replayRecord.frames[frameIndex];
+  const sample = currentRecord.series[frameIndex];
+  const frame = currentRecord.frames[frameIndex];
   timeline.value = frameIndex;
   timeline.setAttribute('aria-valuetext', '第 ' + sample.step + ' 步');
-  $('stepLabel').textContent = sample.step + ' / ' + replayRecord.series[lastIndex].step + ' 步';
+  $('stepLabel').textContent = sample.step + ' / ' + currentRecord.series[lastIndex].step + ' 步';
   $('timeValue').textContent = sample.time.toFixed(1) + ' s';
   $('rewardValue').textContent = sample.reward.toFixed(2);
   $('costValue').textContent = sample.cost.toFixed(3);
   $('previousStep').disabled = frameIndex === 0;
   $('nextStep').disabled = frameIndex === lastIndex;
   $('playbackToggle').textContent = playbackTimer === null ? '播放' : '暂停';
-  const snapshot = {frame, series: replayRecord.series.slice(0, frameIndex + 1)};
+  const snapshot = {frame, series: currentRecord.series.slice(0, frameIndex + 1)};
   drawWorld(snapshot);
   drawAgentCharts(snapshot);
 }
@@ -263,7 +263,7 @@ function seek(index) {
   drawReplay();
 }
 
-$('playbackToggle').addEventListener('click', () => {
+function togglePlayback() {
   if (playbackTimer !== null) {
     pause();
   } else {
@@ -272,15 +272,109 @@ $('playbackToggle').addEventListener('click', () => {
       frameIndex += 1;
       if (frameIndex >= lastIndex) pause();
       drawReplay();
-    }, 1000 / replayRecord.fps);
+    }, 1000 / currentRecord.fps);
   }
   drawReplay();
-});
+}
+
+function showRecord(record, play = false) {
+  pause();
+  currentRecord = record;
+  lastIndex = record.frames.length - 1;
+  timeline.max = lastIndex;
+  frameIndex = play ? 0 : lastIndex;
+  $('seedValue').textContent = String(record.seed);
+  $('recordStatus').textContent = record.status === 'success' ? '本轮达到围捕条件' : '本轮达到时限';
+  $('recordSource').textContent = record === replayRecord ? '第 10001 回合模型 · 示例记录' : '刚运行的仿真回合';
+  $('restoreExample').hidden = record === replayRecord;
+  if (play) togglePlayback();
+  else drawReplay();
+}
+
+$('playbackToggle').addEventListener('click', togglePlayback);
 $('previousStep').addEventListener('click', () => seek(frameIndex - 1));
 $('nextStep').addEventListener('click', () => seek(frameIndex + 1));
+$('restoreExample').addEventListener('click', () => showRecord(replayRecord));
 timeline.addEventListener('input', () => seek(Number(timeline.value)));
 
-$('seedValue').textContent = String(replayRecord.seed);
-$('recordStatus').textContent = replayRecord.status === 'success' ? '本轮达到围捕条件' : '本轮达到时限';
+const experimentForm = $('experimentForm');
+const experimentFields = $('experimentFields');
+const simulationStatus = $('simulationStatus');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function scopeRequest(path, options) {
+  const response = await fetch('/api/scope' + path, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+    ...options,
+  });
+  if (!response.headers.get('Content-Type')?.includes('application/json')) {
+    throw new Error('仿真后端暂不可用。');
+  }
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || '仿真请求失败。');
+  return payload;
+}
+
+async function connectSimulator() {
+  if (location.protocol === 'file:') {
+    simulationStatus.textContent = '当前为静态回放，运行仿真需要连接团队后端。';
+    return;
+  }
+  try {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const { ready } = await scopeRequest('/health');
+      if (ready) {
+        experimentFields.disabled = false;
+        simulationStatus.textContent = '可以调整参数并运行一轮二维仿真。';
+        return;
+      }
+      simulationStatus.textContent = '仿真模型正在初始化…';
+      await wait(1000);
+    }
+    simulationStatus.textContent = '仿真模型暂未就绪，请稍后刷新页面。';
+  } catch {
+    simulationStatus.textContent = '当前为静态回放，运行仿真需要连接团队后端。';
+  }
+}
+
+experimentForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const values = Object.fromEntries(
+    [...new FormData(experimentForm)].map(([key, value]) => [key, Number(value)]),
+  );
+  experimentFields.disabled = true;
+  simulationStatus.textContent = '正在提交仿真…';
+  try {
+    const { id } = await scopeRequest('/runs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(values),
+    });
+    const deadline = Date.now() + 5 * 60 * 1000;
+    while (Date.now() < deadline) {
+      const state = await scopeRequest('/runs/' + encodeURIComponent(id));
+      if (state.status === 'complete') {
+        simulationStatus.textContent = '本轮仿真完成，已加载新轨迹。';
+        showRecord(state.record, true);
+        return;
+      }
+      if (state.status === 'error') throw new Error(state.error);
+      simulationStatus.textContent = state.status === 'queued'
+        ? '正在准备本轮仿真…'
+        : '仿真运行中（' + state.step + ' / ' + state.horizon + ' 步）';
+      await wait(600);
+    }
+    throw new Error('等待仿真结果超时，请稍后重试。');
+  } catch (error) {
+    simulationStatus.textContent = error.name === 'TimeoutError' || error instanceof TypeError
+      ? '仿真连接中断，请稍后重试。'
+      : error.message;
+  } finally {
+    experimentFields.disabled = false;
+  }
+});
+
 trajectoryLegend();
-drawReplay();
+showRecord(replayRecord);
+connectSimulator();

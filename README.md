@@ -39,3 +39,20 @@
 在站点仓库根目录运行 `node build.mjs`（需要 Node.js 22 或更高版本），再打开 `dist/index.html`。构建会汇总所有成员的网页，并复制各自的静态资源。`dist/` 是可发布的静态站点目录，由构建生成。
 
 在 Sites 上重新发布后，访客会看到更新。若团队把仓库放到 GitHub 或其他 Git 平台，也可以在其静态托管中配置每次合并后运行 `node build.mjs` 并部署 `dist/`。
+
+## 运行 SCOPE 仿真实验
+
+打开首页的「SCOPE 多无人机仿真实验」。直接打开静态构建可以回放示例。启动 Python 服务后，同一个页面可以提交参数、查看仿真进度并回放新生成的轨迹。
+
+在网站仓库根目录构建前端，然后用已经安装 SCOPE 依赖的 Python 3.9 环境启动服务。将下面两个路径替换为本机实际路径。
+
+```powershell
+node build.mjs
+python -B server.py --scope-repo "C:/path/to/SCOPE" --checkpoint "D:/path/to/checkpoint" --port 8792
+```
+
+SCOPE 目录须包含本地复现用的 `repro/interactive_server.py`。检查点目录须包含 `DLinear.pt` 和 `UAV_Round_up/`，由运行服务的人从可信来源准备。
+
+浏览器打开 `http://127.0.0.1:8792/`。服务每次处理一轮二维仿真，使用所配置的检查点推理。前端和 API 使用同一地址。
+
+团队共享时，把 Python 服务和构建后的 `dist/` 放在团队主机上，由已配置团队访问权限的 HTTPS 反向代理转发整个站点。现有静态托管可以继续提供示例回放。

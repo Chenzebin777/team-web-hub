@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="回看 SCOPE 本地训练模型的一轮二维仿真。">
-  <title>SCOPE 多无人机仿真回放</title>
+  <meta name="description" content="运行和回看 SCOPE 二维仿真实验。">
+  <title>SCOPE 多无人机仿真实验</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="record.js"></script>
   <script defer src="app.js"></script>
@@ -18,8 +18,8 @@
   </header>
   <main class="page-width">
     <div class="intro">
-      <h1>SCOPE 多无人机仿真回放</h1>
-      <p>回看本地从头训练到第 10001 回合的模型，观察这一轮仿真的轨迹和指标。</p>
+      <h1>SCOPE 多无人机仿真实验</h1>
+      <p>调整实验参数，观察无人机轨迹、速度、安全间距与奖励的变化。</p>
     </div>
 
     <div class="layout">
@@ -33,12 +33,30 @@
         <p class="secondary">斜线圆形表示障碍物。</p>
       </section>
 
+      <aside class="controls" aria-label="仿真与回放控制">
+      <section class="panel experiments" aria-labelledby="experimentTitle">
+        <h2 id="experimentTitle">实验参数</h2>
+        <p class="secondary" id="simulationStatus" role="status">正在检查仿真后端…</p>
+        <form id="experimentForm">
+          <fieldset id="experimentFields" class="experiment-fields" disabled>
+            <label for="simulationSeed">随机种子 <input id="simulationSeed" name="seed" type="number" min="0" max="9999" step="1" value="14" required></label>
+            <label for="simulationObstacles">障碍物数量 <input id="simulationObstacles" name="obstacles" type="number" min="1" max="12" step="1" value="7" required></label>
+            <label for="simulationSpeed">障碍物速度 <input id="simulationSpeed" name="obstacle_speed" type="number" min="0" max="0.06" step="0.001" value="0.020" required></label>
+            <label for="simulationDelta">严格 CBF 余量 δ <input id="simulationDelta" name="delta" type="number" min="0" max="0.21" step="0.01" value="0.06" required></label>
+            <label for="simulationHorizon">任务时限（步） <input id="simulationHorizon" name="horizon" type="number" min="10" max="400" step="1" value="400" required></label>
+            <button class="primary" type="submit">运行仿真</button>
+          </fieldset>
+        </form>
+      </section>
+
       <section class="panel player" aria-labelledby="playerTitle">
         <h2 id="playerTitle">回放控制</h2>
+        <p class="secondary record-source" id="recordSource"></p>
         <div class="playback-buttons">
           <button id="playbackToggle" class="primary" type="button">播放</button>
           <button id="previousStep" type="button">后退一步</button>
           <button id="nextStep" type="button">前进一步</button>
+          <button id="restoreExample" type="button" hidden>查看示例</button>
         </div>
         <div class="timeline-label">
           <label for="timeline">回放进度</label>
@@ -53,6 +71,7 @@
         </dl>
         <p class="secondary">拖动进度条可定位到任意已记录的仿真步。</p>
       </section>
+      </aside>
 
       <section class="panel charts" aria-labelledby="chartsTitle">
         <h2 id="chartsTitle">逐步指标</h2>
