@@ -1,0 +1,5 @@
+numpy==1.26.3
+cvxpy==1.6.6
+ecos==2.0.14
+gymnasium==1.0.0
+matplotlib==3.9.2

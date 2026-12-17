@@ -1,17 +1,19 @@
 """Serve the team hub and isolated, two-dimensional SCOPE demo on loopback."""
 
 import argparse
-import importlib
 import json
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
 from threading import Thread
+from time import monotonic
 from urllib.parse import urlsplit
 from uuid import uuid4
+
+from scope_runtime import ScopeRuntime, validate
+from team_access import TeamAccess
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +25,7 @@ FRAME_METRICS = (
 )
 MAX_BODY_BYTES = 1024
 MAX_RESULTS = 4
+TEAM_PAUSE_SECONDS = 180
 
 
 def replay_frame(frame):
@@ -55,60 +58,54 @@ def to_replay(result):
 
 
 class SimulationRuns:
-    def __init__(self, repo, checkpoint, scratch):
+    def __init__(self, repo, checkpoint, team_mode=False):
         sys.path.insert(0, str(repo))
-        self.worker = importlib.import_module("repro.interactive_server")
-        self.worker.UI = scratch
+        self.worker = ScopeRuntime()
         self.active = None
+        self.paused_at = None
+        self.team_mode = team_mode
         self.finished = {}
         Thread(
-            target=self.worker.worker,
-            args=(checkpoint, "SCOPE"),
+            target=self.worker.serve,
+            args=(checkpoint,),
             daemon=True,
         ).start()
 
     def ready(self):
         with self.worker.lock:
-            return bool(self.worker.view.get("model_ready"))
+            return self.worker.ready
 
-    def start(self, params):
+    def start(self, params, member):
         if not isinstance(params, dict) or params.keys() - RUN_PARAMETERS - {"replace"}:
             raise ValueError("只接受页面列出的实验参数。")
-        config = self.worker.validate({"seed": 14, **{key: params[key] for key in params if key != "replace"}})
+        config = validate({key: params[key] for key in params if key != "replace"})
         replace = params.get("replace")
         if replace is not None and not isinstance(replace, str):
             raise ValueError("回合编号无效。")
         with self.worker.lock:
             self.refresh()
-            if self.active is not None and self.active != replace:
+            if self.active is not None and self.active != (member, replace):
                 return {"error": "已有一轮仿真正在运行，请稍后重试。"}, HTTPStatus.CONFLICT
             if not self.ready():
                 return {"error": "仿真模型暂未就绪。"}, HTTPStatus.SERVICE_UNAVAILABLE
             self.worker.request_run(config)
             if self.active is not None:
                 self.finish({"status": "stopped"})
-            self.active = uuid4().hex
-            return {"id": self.active}, HTTPStatus.ACCEPTED
+            run_id = uuid4().hex
+            self.active = (member, run_id)
+            return {"id": run_id}, HTTPStatus.ACCEPTED
 
     def refresh(self):
         if self.active is None:
             return
         state = self.worker.view
         if state["status"] in ("success", "timeout"):
-            path = self.worker.UI / "runs" / state["result_file"]
-            try:
-                with path.open(encoding="utf-8") as file:
-                    payload = {"status": "complete", "record": to_replay(json.load(file))}
-            except (OSError, ValueError, KeyError, TypeError) as error:
-                print(f"Could not read simulation result: {error}", file=sys.stderr)
-                payload = {"status": "error", "error": "本轮结果读取失败，请重新运行。"}
-            else:
-                try:
-                    path.unlink(missing_ok=True)
-                except OSError as error:
-                    print(f"Could not remove temporary result: {error}", file=sys.stderr)
+            payload = {"status": "complete", "record": to_replay(state["result"])}
         elif state["status"] == "error":
             payload = {"status": "error", "error": "本轮仿真失败，请重新运行。"}
+        elif self.team_mode and self.paused_at is not None and monotonic() - self.paused_at >= TEAM_PAUSE_SECONDS:
+            self.worker.cancel()
+            payload = {"status": "stopped"}
         else:
             return
         self.finish(payload)
@@ -116,15 +113,17 @@ class SimulationRuns:
     def finish(self, payload):
         self.finished[self.active] = payload
         self.active = None
+        self.paused_at = None
         if len(self.finished) > MAX_RESULTS:
             self.finished.pop(next(iter(self.finished)))
 
-    def get(self, run_id):
+    def get(self, run_id, member):
         with self.worker.lock:
             self.refresh()
-            if run_id in self.finished:
-                return self.finished[run_id], HTTPStatus.OK
-            if run_id != self.active:
+            key = (member, run_id)
+            if key in self.finished:
+                return self.finished[key], HTTPStatus.OK
+            if key != self.active:
                 return {"error": "找不到这一轮仿真。"}, HTTPStatus.NOT_FOUND
             state = self.worker.view
             frame = state["frame"]
@@ -137,25 +136,41 @@ class SimulationRuns:
                 "series": state["series"],
             }, HTTPStatus.OK
 
-    def control(self, run_id, action):
+    def control(self, run_id, action, member):
         with self.worker.lock:
             self.refresh()
-            if self.active != run_id:
+            if self.active != (member, run_id):
                 return {"error": "该回合已经结束或不可用。"}, HTTPStatus.CONFLICT
-            control = self.worker.control
             if action == "stop":
-                control.update(generation=control["generation"] + 1, pending=None, paused=False)
-                self.worker.view.update(status="stopped")
+                self.worker.cancel()
                 self.finish({"status": "stopped"})
             else:
-                control["paused"] = action == "pause"
+                self.worker.paused = action == "pause"
+                self.paused_at = monotonic() if self.worker.paused else None
                 if self.worker.view["status"] in ("running", "paused"):
-                    self.worker.view["status"] = "paused" if control["paused"] else "running"
-            self.worker.lock.notify_all()
+                    self.worker.view["status"] = "paused" if self.worker.paused else "running"
+                self.worker.lock.notify_all()
             return {"ok": True}, HTTPStatus.OK
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def require_member(self):
+        access = self.server.team_access
+        if access is None:
+            return ""
+        host = self.headers.get("Host", "").split(":")[0]
+        if host not in ("127.0.0.1", "localhost") and self.headers.get("X-Forwarded-Proto") != "https":
+            self.send_error(HTTPStatus.FORBIDDEN, "HTTPS required")
+            return None
+        member = access.identify(self.headers.get("Authorization", ""))
+        if member is None:
+            self.send_response(HTTPStatus.UNAUTHORIZED)
+            self.send_header("WWW-Authenticate", 'Basic realm="Scope Team", charset="UTF-8"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        return member
+
     def handle_one_request(self):
         self.connection.settimeout(15)
         super().handle_one_request()
@@ -184,22 +199,33 @@ class Handler(SimpleHTTPRequestHandler):
         return super().send_head()
 
     def do_GET(self):
+        member = self.require_member()
+        if member is None:
+            return
         path = urlsplit(self.path).path
         if path == "/api/scope/health":
-            self.send_json({"ready": self.server.runs.ready()})
+            self.send_json({"ready": self.server.runs.ready(), "model": self.server.model_label})
         elif path.startswith(RUNS_PATH + "/"):
-            self.send_json(*self.server.runs.get(path.rsplit("/", 1)[-1]))
+            self.send_json(*self.server.runs.get(path.rsplit("/", 1)[-1], member))
         else:
             super().do_GET()
 
+    def do_HEAD(self):
+        if self.require_member() is not None:
+            super().do_HEAD()
+
     def do_POST(self):
+        member = self.require_member()
+        if member is None:
+            return
         path = urlsplit(self.path).path
         parts = path.removeprefix(RUNS_PATH + "/").split("/")
         control = path.startswith(RUNS_PATH + "/") and len(parts) == 2 and parts[1] in ("pause", "resume", "stop")
         if path != RUNS_PATH and not control:
             self.send_json({"error": "接口不存在。"}, HTTPStatus.NOT_FOUND)
             return
-        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
+        if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin") or
+                (self.server.team_access is not None and self.headers.get("X-Scope-Request") != "1")):
             self.send_json({"error": "请从仿真页面运行。"}, HTTPStatus.FORBIDDEN)
             return
         if self.headers.get_content_type() != "application/json":
@@ -214,9 +240,9 @@ class Handler(SimpleHTTPRequestHandler):
             if control:
                 if params != {}:
                     raise ValueError("控制请求不接受参数。")
-                payload = self.server.runs.control(*parts)
+                payload = self.server.runs.control(*parts, member)
             else:
-                payload = self.server.runs.start(params)
+                payload = self.server.runs.start(params, member)
         except (ValueError, OverflowError, RecursionError):
             self.send_json({"error": "参数无效，请检查取值。"}, HTTPStatus.BAD_REQUEST)
             return
@@ -228,24 +254,28 @@ def main():
     parser.add_argument("--scope-repo", required=True, type=Path)
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--port", type=int, default=8792)
+    parser.add_argument("--team-access", type=Path)
+    parser.add_argument("--model-label", default="本机模型检查点")
     args = parser.parse_args()
     repo, checkpoint = args.scope_repo.resolve(), args.checkpoint.resolve()
     if not (ROOT / "dist/index.html").is_file():
         parser.error("run node build.mjs first")
-    if not (repo / "repro/interactive_server.py").is_file():
-        parser.error("SCOPE directory must contain repro/interactive_server.py")
+    if not (repo / "model/scope.py").is_file():
+        parser.error("SCOPE directory must contain model/scope.py")
     if not (checkpoint / "DLinear.pt").is_file() or not (checkpoint / "UAV_Round_up").is_dir():
         parser.error("checkpoint must contain DLinear.pt and UAV_Round_up/")
 
-    with TemporaryDirectory(prefix="scope-hub-") as scratch:
-        handler = partial(Handler, directory=str(ROOT / "dist"))
-        with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
-            server.runs = SimulationRuns(repo, checkpoint, Path(scratch))
-            print(f"Team hub: http://127.0.0.1:{server.server_port}/", flush=True)
-            try:
-                server.serve_forever()
-            except KeyboardInterrupt:
-                pass
+    access = TeamAccess(args.team_access) if args.team_access else None
+    handler = partial(Handler, directory=str(ROOT / "dist"))
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+        server.team_access = access
+        server.model_label = args.model_label
+        server.runs = SimulationRuns(repo, checkpoint, team_mode=access is not None)
+        print(f"Team hub: http://127.0.0.1:{server.server_port}/", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":

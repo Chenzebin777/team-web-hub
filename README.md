@@ -11,6 +11,7 @@ frontend/
 backend/
   server.py  Python 仿真接口和网站服务
 build.mjs    构建前端，输出到 dist/
+start.py     准备依赖并启动前后端
 ```
 
 ## 申请加入
@@ -53,17 +54,26 @@ build.mjs    构建前端，输出到 dist/
 
 ## 运行 SCOPE 仿真实验
 
-打开首页的「SCOPE 多无人机仿真实验」。直接打开静态构建可以回放示例。启动 Python 服务后，同一个页面可以提交参数、查看仿真进度并回放新生成的轨迹。
-
-在网站仓库根目录构建前端，然后用已经安装 SCOPE 依赖的 Python 3.9 环境启动服务。将下面两个路径替换为本机实际路径。
+安装 Git、Node.js 22 或更新版本以及 Python 3.9 至 3.12 后，在仓库根目录运行：
 
 ```powershell
-node build.mjs
-python -B backend/server.py --scope-repo "C:/path/to/SCOPE" --checkpoint "D:/path/to/checkpoint" --port 8792
+py -3.12 -B start.py
 ```
 
-SCOPE 目录须包含本地复现用的 `repro/interactive_server.py`。检查点目录须包含 `DLinear.pt` 和 `UAV_Round_up/`，由运行服务的人从可信来源准备。
+启动脚本构建首页，并在首次运行时下载固定版本的 SCOPE、作者预训练检查点和缺少的 CPU 依赖。浏览器打开 `http://127.0.0.1:8792/`，从首页进入「SCOPE 多无人机仿真实验」，即可调参、运行和回放。已有本地 SCOPE 环境或训练检查点时，可以指定实际路径：
 
-浏览器打开 `http://127.0.0.1:8792/`。服务每次处理一轮二维仿真，使用所配置的检查点推理。前端和 API 使用同一地址。
+```powershell
+py -3.12 -B start.py --scope-repo "C:/path/to/SCOPE" --checkpoint "D:/path/to/checkpoint"
+```
 
-团队共享时，把 Python 服务和构建后的 `dist/` 放在团队主机上，由已配置团队访问权限的 HTTPS 反向代理转发整个站点。现有静态托管可以继续提供示例回放。
+自备检查点目录须包含 `DLinear.pt` 和 `UAV_Round_up/`，并来自可信来源。运行会加载固定权重进行二维仿真。前端和 API 使用同一地址。
+
+### 给组员一个共同的 HTTPS 网址
+
+```powershell
+py -3.12 -B start.py --share --members member-one member-two
+```
+
+共享模式需要 OpenSSH 的 `ssh` 和 `ssh-keyscan`。把示例用户名换成实际组员的用户名。在终端中查看共享地址及本机的 `team-logins.csv` 路径，每位组员使用自己的账号和随机口令登录。私下向每位组员提供对应的一行口令。共享服务一次处理一轮仿真，每个账号只能读取和控制自己提交的回合。
+
+共享地址需要主机保持联网并运行启动脚本。临时地址可能更换。长期共用地址可将同一 Python 服务和构建后的 `dist/` 部署到团队主机，通过启用 HTTPS 的反向代理访问。

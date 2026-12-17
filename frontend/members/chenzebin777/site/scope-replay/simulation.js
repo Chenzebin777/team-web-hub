@@ -18,6 +18,7 @@ let mapTransform = null;
 let replay = null;
 let activeRun = null;
 let ready = false;
+let modelLabel = '本机模型检查点';
 let starting = false;
 let autoRunTimer;
 
@@ -60,7 +61,7 @@ function renderState() {
   renderLiveHeader(state);
   renderFrame(state);
   $('modelSource').textContent = activeRun || latest !== example
-    ? '本机模型检查点 · 二维仿真' : '第 10001 回合模型 · 示例记录';
+    ? modelLabel + ' · 二维仿真' : '第 10001 回合模型 · 示例记录';
   $('downloadRun').disabled = !['success', 'timeout'].includes(state.status);
 }
 
@@ -68,7 +69,7 @@ async function api(path, body) {
   const options = {cache: 'no-store', signal: AbortSignal.timeout(8000)};
   if (body !== undefined) {
     options.method = 'POST';
-    options.headers = {'Content-Type': 'application/json'};
+    options.headers = {'Content-Type': 'application/json', 'X-Scope-Request': '1'};
     options.body = JSON.stringify(body);
   }
   const response = await fetch('/api/scope' + path, options);
@@ -84,7 +85,9 @@ async function connect() {
   if (location.protocol !== 'file:') {
     try {
       for (let attempt = 0; attempt < 30; attempt += 1) {
-        ({ready} = await api('/health'));
+        const health = await api('/health');
+        ready = health.ready;
+        modelLabel = health.model || modelLabel;
         if (ready) {
           $('connection').textContent = '';
           refreshControls();
