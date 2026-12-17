@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -159,7 +160,8 @@ class Handler(SimpleHTTPRequestHandler):
         if access is None:
             return ""
         host = self.headers.get("Host", "").split(":")[0]
-        if host not in ("127.0.0.1", "localhost") and self.headers.get("X-Forwarded-Proto") != "https":
+        if ((self.server.cloud or host not in ("127.0.0.1", "localhost")) and
+                self.headers.get("X-Forwarded-Proto", "").rsplit(",", 1)[-1].strip().lower() != "https"):
             self.send_error(HTTPStatus.FORBIDDEN, "HTTPS required")
             return None
         member = access.identify(self.headers.get("Authorization", ""))
@@ -199,10 +201,14 @@ class Handler(SimpleHTTPRequestHandler):
         return super().send_head()
 
     def do_GET(self):
+        path = urlsplit(self.path).path
+        if self.server.cloud and path == "/readyz":
+            ready = self.server.runs.ready()
+            self.send_json({"ready": ready}, HTTPStatus.OK if ready else HTTPStatus.SERVICE_UNAVAILABLE)
+            return
         member = self.require_member()
         if member is None:
             return
-        path = urlsplit(self.path).path
         if path == "/api/scope/health":
             self.send_json({"ready": self.server.runs.ready(), "model": self.server.model_label})
         elif path.startswith(RUNS_PATH + "/"):
@@ -253,8 +259,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scope-repo", required=True, type=Path)
     parser.add_argument("--checkpoint", required=True, type=Path)
-    parser.add_argument("--port", type=int, default=8792)
-    parser.add_argument("--team-access", type=Path)
+    parser.add_argument("--port", type=int)
+    access_mode = parser.add_mutually_exclusive_group()
+    access_mode.add_argument("--team-access", type=Path)
+    access_mode.add_argument("--cloud", action="store_true", help="Serve behind an HTTPS reverse proxy")
     parser.add_argument("--model-label", default="本机模型检查点")
     args = parser.parse_args()
     repo, checkpoint = args.scope_repo.resolve(), args.checkpoint.resolve()
@@ -265,13 +273,27 @@ def main():
     if not (checkpoint / "DLinear.pt").is_file() or not (checkpoint / "UAV_Round_up").is_dir():
         parser.error("checkpoint must contain DLinear.pt and UAV_Round_up/")
 
-    access = TeamAccess(args.team_access) if args.team_access else None
+    try:
+        if args.cloud:
+            secret = os.environ.get("SCOPE_TEAM_ACCESS")
+            if not secret:
+                parser.error("set SCOPE_TEAM_ACCESS as a runtime secret before starting the cloud service")
+            access = TeamAccess(json.loads(secret))
+        else:
+            access = TeamAccess.from_file(args.team_access) if args.team_access else None
+        port = args.port if args.port is not None else int(os.environ.get("PORT", "7860") if args.cloud else "8792")
+        if not 1 <= port <= 65535:
+            raise ValueError("Port must be between 1 and 65535.")
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    address = "0.0.0.0" if args.cloud else "127.0.0.1"
     handler = partial(Handler, directory=str(ROOT / "dist"))
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+    with ThreadingHTTPServer((address, port), handler) as server:
+        server.cloud = args.cloud
         server.team_access = access
         server.model_label = args.model_label
         server.runs = SimulationRuns(repo, checkpoint, team_mode=access is not None)
-        print(f"Team hub: http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"Team hub listening on {address}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

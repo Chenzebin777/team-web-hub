@@ -13,8 +13,11 @@ def passphrase_digest(value):
 
 
 class TeamAccess:
-    def __init__(self, path):
-        members = json.loads(path.read_text(encoding="utf-8"))
+    @classmethod
+    def from_file(cls, path):
+        return cls(json.loads(path.read_text(encoding="utf-8")))
+
+    def __init__(self, members):
         if not isinstance(members, dict) or not members:
             raise ValueError("Team access file must contain at least one member.")
         self.members = {}

@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: scope-team-hub
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /readyz
+    envVars:
+      - key: SCOPE_TEAM_ACCESS
+        sync: false

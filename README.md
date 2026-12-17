@@ -77,3 +77,11 @@ py -3.12 -B start.py --share --members member-one member-two
 共享模式需要 OpenSSH 的 `ssh` 和 `ssh-keyscan`。把示例用户名换成实际组员的用户名。在终端中查看共享地址及本机的 `team-logins.csv` 路径，每位组员使用自己的账号和随机口令登录。私下向每位组员提供对应的一行口令。共享服务一次处理一轮仿真，每个账号只能读取和控制自己提交的回合。
 
 共享地址需要主机保持联网并运行启动脚本。临时地址可能更换。长期共用地址可将同一 Python 服务和构建后的 `dist/` 部署到团队主机，通过启用 HTTPS 的反向代理访问。
+
+### 部署固定网址
+
+仓库根目录的 `Dockerfile` 会构建前端、安装 CPU 仿真依赖，并下载固定版本的 SCOPE 和作者预训练权重。部署到云端后，网页和仿真 API 由同一个 HTTPS 网址提供。
+
+在 Render 中用此仓库创建 Docker Web Service。使用 `render.yaml` 的配置，或手动将健康检查路径设为 `/readyz`。将已有的 `team-access.json` 内容填入服务的环境变量 `SCOPE_TEAM_ACCESS`。该文件位于 Windows 的 `%LOCALAPPDATA%\ScopeTeamHub`，只包含账号和口令摘要。分发给成员的明文口令留在本机。
+
+服务上线后，使用平台分配的 `onrender.com` 地址。组员继续使用各自的账号和口令。免费实例闲置后会休眠，下一次访问时自动启动。服务每次运行一轮，用户可在网页下载本轮 JSON。

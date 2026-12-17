@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!build.mjs
+!backend/
+!backend/**
+!frontend/
+!frontend/**
+**/__pycache__/
