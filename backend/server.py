@@ -1,12 +1,14 @@
-"""Serve the team hub and isolated, two-dimensional SCOPE demo on loopback."""
+"""Serve the team hub and isolated, two-dimensional SCOPE demo."""
 
 import argparse
 import json
 import os
 from functools import partial
 from http import HTTPStatus
+from http.cookies import CookieError, SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import re
 import sys
 from threading import Thread
 from time import monotonic
@@ -19,6 +21,7 @@ from team_access import TeamAccess
 
 ROOT = Path(__file__).resolve().parents[1]
 CLOUD_TEAM_ACCESS = Path("/etc/secrets/scope-team-access.json")
+SESSION_COOKIE = "__Host-scope-session"
 RUNS_PATH = "/api/scope/runs"
 RUN_PARAMETERS = {"seed", "obstacle_speed", "obstacles", "delta", "horizon", "fps"}
 FRAME_METRICS = (
@@ -158,13 +161,17 @@ class SimulationRuns:
 class Handler(SimpleHTTPRequestHandler):
     def require_member(self):
         access = self.server.team_access
-        if access is None:
+        if access is None and not self.server.cloud:
             return ""
         host = self.headers.get("Host", "").split(":")[0]
         if ((self.server.cloud or host not in ("127.0.0.1", "localhost")) and
                 self.headers.get("X-Forwarded-Proto", "").rsplit(",", 1)[-1].strip().lower() != "https"):
             self.send_error(HTTPStatus.FORBIDDEN, "HTTPS required")
             return None
+        if access is None:
+            if urlsplit(self.path).path.startswith("/api/scope/"):
+                return self.public_session()
+            return ""
         member = access.identify(self.headers.get("Authorization", ""))
         if member is None:
             self.send_response(HTTPStatus.UNAUTHORIZED)
@@ -174,8 +181,19 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
         return member
 
+    def public_session(self):
+        try:
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get(SESSION_COOKIE)
+        except CookieError:
+            cookie = None
+        if cookie is not None and re.fullmatch(r"[a-f0-9]{32}", cookie.value):
+            return cookie.value
+        self.new_session = uuid4().hex
+        return self.new_session
+
     def handle_one_request(self):
         self.connection.settimeout(15)
+        self.new_session = None
         super().handle_one_request()
 
     def send_json(self, payload, status=HTTPStatus.OK):
@@ -185,6 +203,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if self.new_session is not None:
+            self.send_header("Set-Cookie", f"{SESSION_COOKIE}={self.new_session}; Path=/; Secure; HttpOnly; SameSite=Strict")
         self.end_headers()
         self.wfile.write(body)
 
@@ -232,7 +252,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json({"error": "接口不存在。"}, HTTPStatus.NOT_FOUND)
             return
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin") or
-                (self.server.team_access is not None and self.headers.get("X-Scope-Request") != "1")):
+                ((self.server.cloud or self.server.team_access is not None) and
+                 self.headers.get("X-Scope-Request") != "1")):
             self.send_json({"error": "请从仿真页面运行。"}, HTTPStatus.FORBIDDEN)
             return
         if self.headers.get_content_type() != "application/json":
@@ -275,7 +296,7 @@ def main():
         parser.error("checkpoint must contain DLinear.pt and UAV_Round_up/")
 
     try:
-        if args.cloud:
+        if args.cloud and os.environ.get("SCOPE_PUBLIC") != "1":
             secret = os.environ.get("SCOPE_TEAM_ACCESS")
             if secret:
                 access = TeamAccess(json.loads(secret))
@@ -294,7 +315,7 @@ def main():
         server.cloud = args.cloud
         server.team_access = access
         server.model_label = args.model_label
-        server.runs = SimulationRuns(repo, checkpoint, team_mode=access is not None)
+        server.runs = SimulationRuns(repo, checkpoint, team_mode=args.cloud or access is not None)
         print(f"Team hub listening on {address}:{server.server_port}", flush=True)
         try:
             server.serve_forever()

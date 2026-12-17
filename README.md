@@ -50,7 +50,7 @@ start.py     准备依赖并启动前后端
 
 在站点仓库根目录运行 `node build.mjs`（需要 Node.js 22 或更高版本），再打开 `dist/index.html`。构建会汇总所有成员的网页，并复制各自的静态资源。`dist/` 是可发布的静态站点目录，由构建生成。
 
-在 Sites 上重新发布后，访客会看到更新。若团队把仓库放到 GitHub 或其他 Git 平台，也可以在其静态托管中配置每次合并后运行 `node build.mjs` 并部署 `dist/`。
+成员把网页文件和 `pages.json` 一起提交到 GitHub，合并到 `main` 后，在 Render 的服务页选择 **Manual Deploy → Deploy latest commit**。发布后，汇总站首页会显示新入口，每个站内演示可以用自己的链接直接访问。需要独立 Python 或 Node.js 后端的演示，可把服务部署在自己的网址，再通过 `url` 登记到同一个首页。
 
 ## 运行 SCOPE 仿真实验
 
@@ -85,3 +85,5 @@ py -3.12 -B start.py --share --members member-one member-two
 在 Render 中用此仓库创建 Docker Web Service。使用 `render.yaml` 的配置，或手动将健康检查路径设为 `/readyz`。在 Render 的 Secret Files 中将已有的 `team-access.json` 上传为 `scope-team-access.json`。通过 Blueprint 配置时，也可以把该文件内容设为 `SCOPE_TEAM_ACCESS` 环境变量。该文件位于 Windows 的 `%LOCALAPPDATA%\ScopeTeamHub`，只包含账号和口令摘要。分发给成员的明文口令留在本机。
 
 服务上线后，使用平台分配的 `onrender.com` 地址。组员继续使用各自的账号和口令。免费实例闲置后会休眠，下一次访问时自动启动。服务每次运行一轮，用户可在网页下载本轮 JSON。
+
+需要公开演示时，在服务的环境变量中设置 `SCOPE_PUBLIC=1` 后部署。访客可以直接打开网页、调参和运行仿真。每个浏览器会话只能读取和控制自己提交的回合。删除这个环境变量并重新部署即可恢复使用组员账号登录。
