@@ -20,7 +20,7 @@ function showProject() {
   }
 
   picker.value = entry.url;
-  document.title = `${entry.title} · 科创网页汇`;
+  document.title = entry.title;
   const url = new URL(entry.url, document.baseURI);
   const hostedHere = entry.url.startsWith('works/');
 

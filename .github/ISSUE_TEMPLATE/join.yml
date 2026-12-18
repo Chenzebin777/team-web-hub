@@ -1,6 +1,6 @@
-name: 申请加入科创网页汇
+name: 申请加入科创项目演示平台
 description: 向仓库维护者申请协作者权限
-title: '申请加入科创网页汇'
+title: '申请加入科创项目演示平台'
 body:
   - type: markdown
     attributes:
