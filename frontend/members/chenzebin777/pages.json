@@ -2,7 +2,7 @@
   "member": "Chenzebin777",
   "pages": [
     {
-      "title": "SCOPE: Safety-Constrained Online Preview Enforcement for Efficient Encirclement in Multi-UAV Pursuit-Evasion",
+      "title": "SCOPE：用于多无人机追逃中高效围捕的安全约束在线前瞻执行",
       "category": "实验演示",
       "description": "查看仿真轨迹和指标。连接团队仿真服务后，可调整参数并运行新的回合。",
       "path": "scope-replay/index.html"
