@@ -1,0 +1,11 @@
+{
+  "member": "HsHpng",
+  "pages": [
+    {
+      "title": "MAAC-R：基于最大互惠奖励的多无人机集群多目标协同跟踪",
+      "category": "实验演示",
+      "description": "浏览器内运行 MAAC-R 多无人机协同多目标跟踪：左侧调参、中间轨迹与四联曲线、右侧当前指标；可回放最近回合并导出本轮 JSON。",
+      "path": "MAAC-R 多智能体强化学习算法/index.html"
+    }
+  ]
+}
