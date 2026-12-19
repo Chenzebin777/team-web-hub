@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>GenSwarm · 多机器人集群行为生成与控制</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="principle.css" />
   </head>
   <body>
     <header>
@@ -42,7 +43,7 @@
         </div>
         <div id="inputs"></div>
         <p id="note"></p>
-        <button id="method">论文方法 ↗</button>
+        <button id="method">论文流程图 ↗</button>
       </aside>
       <section id="stage">
         <div class="row">
@@ -71,23 +72,33 @@
           <h2>实时原理</h2>
           <select id="agent" aria-label="选中机器人"></select>
         </div>
-        <div class="focus">
-          <strong id="behavior"></strong>
-          <p id="explain"></p>
-        </div>
-        <h3 id="law"></h3>
-        <div id="formula"></div>
-        <div id="values"></div>
-        <div class="trend">
-          <div class="row">
-            <h3 id="indicator"></h3>
-            <b id="reading"></b>
+        <div id="steps">
+          <div class="step instruction">
+            <h3><i>A</i>任务指令</h3>
+            <p id="brief"></p>
           </div>
-          <canvas id="plot" aria-label="集群指标随时间变化"></canvas>
-          <div class="row axis">
-            <span id="start"></span><span id="end"></span>
+          <div class="step constraints">
+            <h3><i>B</i>约束池</h3>
+            <div id="limits"></div>
+          </div>
+          <div class="step skills">
+            <h3><i>C</i>技能图 <span>点击节点 · m/s</span></h3>
+            <div class="network" id="miniGraph"></div>
+          </div>
+          <div class="step calculations">
+            <h3><i>D</i><span id="law"></span></h3>
+            <div id="formula"></div>
+            <p id="explain"></p>
+          </div>
+          <div class="step feedback">
+            <h3><i>E</i>仿真反馈 <span id="signal"></span></h3>
+            <canvas id="film" aria-label="最近的仿真状态"></canvas>
+            <div class="row">
+              <span id="indicator"></span><b id="reading"></b>
+            </div>
           </div>
         </div>
+        <button id="detail">展开论文流程图 ↗</button>
       </aside>
     </main>
     <section id="analysis" tabindex="-1" aria-label="轨迹与实时曲线">
@@ -106,32 +117,82 @@
       </p>
       <div id="charts"></div>
     </section>
-    <dialog>
-      <form method="dialog">
-        <div class="row">
-          <h2>GenSwarm 论文方法</h2>
-          <button>关闭</button>
+    <dialog id="paper" aria-labelledby="paperTitle">
+      <div class="paperBar">
+        <h2 id="paperTitle">GenSwarm · 任务到控制</h2>
+        <span id="context"></span
+        ><select id="paperAgent" aria-label="流程图机器人"></select
+        ><button id="hold">暂停</button
+        ><button id="dismiss" aria-label="关闭流程图">关闭 ×</button>
+      </div>
+      <div class="sheet">
+        <div class="paperBox instruction">
+          <h3><i>A</i>用户指令</h3>
+          <p id="command"></p>
+          <div class="sceneName" id="paperScene"></div>
         </div>
-      </form>
-      <p>任务描述 → 任务分解与分配 → 全局及局部技能生成 → 控制执行与仿真评估</p>
-      <p>
-        GenSwarm
-        利用大语言模型把自然语言任务拆解为机器人可执行的技能。全局规划确定分工和目标，局部策略根据环境与邻近机器人调整运动。
-      </p>
-      <p>实时仿真使用浏览器内的简化控制律，展示执行阶段的运动与避障。</p>
-      <p>
-        <a
+        <div class="paperBox constraints">
+          <h3><i>B</i>约束池</h3>
+          <div id="pool"></div>
+        </div>
+        <div class="paperBox skills">
+          <h3><i>C</i>技能图 <span>速度单位 m/s · 点击节点</span></h3>
+          <div class="network" id="bigGraph"></div>
+          <div id="scope"></div>
+        </div>
+        <div class="paperBox calculations">
+          <h3><i>D</i>函数定义与控制计算 <span>当前仿真 · 伪代码</span></h3>
+          <div class="codeFlow">
+            <div>
+              <h4>本地复现 · 函数及形参</h4>
+              <code id="fn"></code>
+            </div>
+            <pre id="algorithm"></pre>
+            <div>
+              <h4 id="currentLaw"></h4>
+              <div id="equation"></div>
+              <p id="reason"></p>
+            </div>
+          </div>
+          <div class="review">
+            <strong>本地复现记录</strong><span id="reviews"></span>
+          </div>
+          <div class="checks">
+            <strong>当前帧检查</strong><span id="speedCheck"></span
+            ><span id="gapCheck"></span><span id="avoidCheck"></span>
+          </div>
+        </div>
+        <div class="paperBox feedback">
+          <h3><i>E</i>仿真实验与反馈 <span id="stamp"></span></h3>
+          <div class="evaluation">
+            <canvas id="sequence" aria-label="仿真时序图"></canvas>
+            <div>
+              <h4 id="outcome"></h4>
+              <p id="assessment"></p>
+            </div>
+          </div>
+        </div>
+        <div class="research">
+          <b>论文中的改进流程</b
+          ><span>生成与审查代码</span
+          >→<span>仿真或实机实验</span>→<span>视觉语言模型或人工评估</span>→<span
+            >修改策略并复测</span
+          >
+        </div>
+      </div>
+      <footer>
+        图中数值由浏览器简化仿真计算。函数和步骤次数取自本地复现记录。实机实验与模型评审仅作说明。<a
           href="https://github.com/WindyLab/GenSwarm"
           target="_blank"
           rel="noopener"
-          >研究项目与论文 · WindyLab / GenSwarm ↗</a
+          >论文与源码 ↗</a
         >
-      </p>
+      </footer>
     </dialog>
-
     <script src="js/model.js"></script>
     <script src="js/view.js"></script>
     <script src="js/charts.js"></script>
+    <script src="js/principle.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

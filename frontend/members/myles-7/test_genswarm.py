@@ -17,9 +17,39 @@ def check_layout(page, width, height):
         page.locator("#quick").click()
         assert page.locator("#controls.open").is_visible()
         page.locator("#closePanel").click()
+        page.locator("#detail").click()
+        assert page.evaluate("paper.scrollWidth<=paper.clientWidth")
+        page.locator("#dismiss").click()
     if width >= 1366:
         assert page.evaluate("document.querySelector('main').getBoundingClientRect().bottom <= innerHeight")
         assert page.evaluate("Array.from(document.querySelectorAll('aside')).every(e => e.scrollHeight <= e.clientHeight)")
+
+
+def check_principle(page):
+    page.locator("#detail").click()
+    page.wait_for_function("paper.open && el('fn').textContent.length > 0")
+    assert page.evaluate("el('paperAgent').value===String(selected)")
+    page.locator("#paperAgent").select_option("1")
+    for i in range(4):
+        page.locator("#bigGraph button").nth(i).click()
+        page.wait_for_function("""i=>skillIndex===i && el('fn').textContent===skillsByScene[key].signatures[i]
+           && el('equation').textContent===el('formula').textContent
+           && el('currentLaw').textContent.includes('02')""",arg=i)
+        assert page.evaluate("paper.scrollWidth<=paper.clientWidth && !el('equation').textContent.includes('NaN')")
+    assert page.evaluate("!playing && el('chartAgent').value==='1'")
+    page.locator("#hold").click()
+    page.wait_for_function("world.t>.2")
+    page.locator("#hold").click()
+    clock = page.locator("#context").text_content()
+    page.wait_for_timeout(100)
+    assert page.locator("#context").text_content() == clock
+    page.keyboard.press("Escape")
+    page.locator("#miniGraph button").nth(2).click()
+    page.wait_for_function("skillIndex===2 && el('law').textContent==='最小净间距'")
+    assert page.evaluate("el('film').width>0 && el('sequence').width>0")
+    page.locator("#method").click()
+    page.locator("#dismiss").click()
+    assert page.evaluate("!paper.open && !playing")
 
 
 def check_scene(page, key):
@@ -52,6 +82,7 @@ def check_scene(page, key):
         assert page.evaluate("world.target") != old
         page.wait_for_timeout(100)
         assert page.evaluate("el('formula').textContent.includes(fixed(Math.abs(distance(world.robots[selected].pos,world.target)-world.p.radius)))")
+    check_principle(page)
     count = page.evaluate("world.obs.length")
     box = page.locator("#world").bounding_box()
     for n in [count + 1, count]:
@@ -104,6 +135,9 @@ def run():
         frame.locator("#world").wait_for()
         frame.locator('[data-key="encircling"]').click()
         assert frame.locator("#radius").is_visible()
+        frame.locator("#detail").click()
+        assert frame.locator("#paper").is_visible()
+        frame.locator("#dismiss").click()
         assert page.locator("#project-direct").get_attribute("href") == base + ENTRY
         page.goto(base + ENTRY)
         for key in ["shaping", "flocking", "encircling", "crossing"]:

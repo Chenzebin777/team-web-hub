@@ -149,8 +149,7 @@ dialog {
 }
 aside,
 section,
-#inputs,
-.trend {
+#inputs {
   display: flex;
   flex-direction: column;
 }
@@ -257,56 +256,6 @@ canvas {
   color: var(--dim);
 }
 
-.focus {
-  border: 1px solid #194563;
-  background: #09243b;
-  padding: 13px;
-  border-radius: 7px;
-}
-strong {
-  color: #64e4da;
-}
-.focus p {
-  margin-top: 6px;
-  color: #c0d7e9;
-}
-#formula {
-  background: #041324;
-  border: 1px solid #123756;
-  padding: 12px 4px;
-  text-align: center;
-  color: #7de7ff;
-  font:
-    16px/1.65 Cambria,
-    Georgia,
-    serif;
-  border-radius: 6px;
-  margin-top: -6px;
-}
-#values .row,
-#inputs .stat {
-  padding: 9px 0;
-  color: #aec7dd;
-  border-bottom: 1px solid #14314c;
-}
-.trend {
-  margin-top: auto;
-  gap: 6px;
-}
-#plot {
-  height: clamp(74px, 13vh, 165px);
-}
-.axis {
-  font: 12px monospace;
-}
-dialog {
-  max-width: min(460px, 90vw);
-  color: inherit;
-}
-dialog p {
-  margin-top: 14px;
-  font-size: 14px;
-}
 dialog::backdrop {
   background: #020a15bc;
 }
@@ -328,17 +277,8 @@ dialog::backdrop {
     padding: 13px;
     gap: 10px;
   }
-  #values .row {
-    padding: 7px 0;
-  }
   #inputs {
     gap: 12px;
-  }
-  .focus {
-    padding: 10px;
-  }
-  #plot {
-    height: 82px;
   }
 }
 @media (max-width: 1040px) {

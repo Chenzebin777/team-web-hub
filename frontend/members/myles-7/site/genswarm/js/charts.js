@@ -39,6 +39,7 @@ function snapshot(w) {
     agents.reduce((sum, a) => sum + a[j], 0) / agents.length;
   return {
     time: w.t,
+    obstacles: w.obs.map((o) => o.pos),
     agents,
     team: [
       null,

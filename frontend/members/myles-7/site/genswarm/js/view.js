@@ -34,7 +34,7 @@ function eventPoint(e) {
     (rect.top + rect.height / 2 - e.clientY) / s,
   ];
 }
-function draw(w, selected) {
+function draw(w, selected, skillIndex) {
   const { c, w: width, h } = surface(el("world")),
     s = scaleOf(width, h);
   if (s <= 0) return;
@@ -60,14 +60,14 @@ function draw(w, selected) {
     c.stroke();
     c.setLineDash([]);
   }
-  function arrow(pos, v, color) {
+  function arrow(pos, v, color, weight) {
     if (!v || norm(v) < 0.025) return;
     const a = point(pos),
       b = point(plus(pos, limit(mul(v, 0.62), 1.2))),
       angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    line(a, b, color, 2);
+    line(a, b, color, weight);
     for (const sign of [-1, 1])
-      line(b, plus(b, polar(angle + sign * 0.47, -7)), color, 2);
+      line(b, plus(b, polar(angle + sign * 0.47, -7)), color, weight);
   }
   const bg = c.createRadialGradient(
     width / 2,
@@ -167,9 +167,16 @@ function draw(w, selected) {
   }
   if (w.target && w.k === "encircling")
     line(point(focus.pos), point(w.target), rose + "bb", 1.3, [3, 4]);
-  arrow(focus.pos, focus.seek, blue);
-  arrow(focus.pos, focus.avoid, amber);
-  arrow(focus.pos, focus.next, green);
+  if (skillIndex === 0)
+    circle(point(focus.goal), 10, cyan, cyan + "23", [3, 2]);
+  const arrows = [
+    [focus.seek, blue],
+    [focus.avoid, amber],
+    [focus.next, green],
+  ];
+  for (const [j, [v, color]] of arrows.entries())
+    if (j + 1 !== skillIndex) arrow(focus.pos, v, color + "aa", 1.5);
+  if (skillIndex > 0) arrow(focus.pos, ...arrows[skillIndex - 1], 2.6);
   w.robots.forEach((r, i) => {
     const q = point(r.pos),
       active = i === selected,
@@ -196,57 +203,10 @@ function draw(w, selected) {
     c.fillText(num(i), q[0], Math.max(11, q[1] - radius - 8));
   });
 }
-function plot(history) {
-  const { c, w, h } = surface(el("plot"));
-  if (!history.length || w < 1) return;
-  const times = history.map((v) => v[0]),
-    values = history.map((v) => v[1]),
-    lo = Math.min(0, ...values),
-    hi = Math.max(0.01, ...values);
-  const first = times[0],
-    last = times.at(-1);
-  for (let i = 0; i <= 3; i++) {
-    c.fillStyle = "#204059";
-    c.fillRect(0, 5 + (i * (h - 10)) / 3, w, 1);
-  }
-  c.beginPath();
-  history.forEach(([t, v]) =>
-    c.lineTo(
-      ((w - 3) * (t - first)) / Math.max(0.001, last - first),
-      5 + ((hi - v) * (h - 10)) / (hi - lo),
-    ),
-  );
-  c.lineWidth = 2;
-  c.strokeStyle = cyan;
-  c.stroke();
-  c.lineTo(history.length > 1 ? w : 0, h);
-  c.lineTo(0, h);
-  c.closePath();
-  const gradient = c.createLinearGradient(0, 0, 0, h);
-  gradient.addColorStop(0, "#46d9f845");
-  gradient.addColorStop(1, "#46d9f802");
-  c.fillStyle = gradient;
-  c.fill();
-  el("start").textContent = first.toFixed(1) + " s";
-  el("end").textContent = last.toFixed(1) + " s";
-}
-function stats(rows) {
-  return rows
-    .map(
-      ([label, v]) =>
-        '<div class="row stat"><span>' +
-        label +
-        "</span><b>" +
-        v +
-        "</b></div>",
-    )
-    .join("");
-}
-function describe(w, i, history) {
+function taskDetail(w, i) {
   const r = w.robots[i],
-    v = norm(r.next),
     m = (n) => fixed(n) + " m";
-  let label, explain, title, formula, rows;
+  let label, explain, title, formula;
   if (w.k === "encircling") {
     const d = distance(r.pos, w.target),
       gap = d - w.p.radius;
@@ -271,11 +231,6 @@ function describe(w, i, history) {
       fixed(w.p.radius) +
       " | = " +
       fixed(Math.abs(gap));
-    rows = [
-      ["目标距离", m(d)],
-      ["期望半径", m(w.p.radius)],
-      ["径向误差", m(Math.abs(gap))],
-    ];
   } else if (w.k === "shaping") {
     label = r.error < 0.05 ? "已到达编队位置" : "向分配点靠拢";
     explain = "虚线连接机器人与分配点。位置偏差越小，趋近速度越低。";
@@ -287,11 +242,6 @@ function describe(w, i, history) {
       fixed(r.error) +
       ") ≈ " +
       fixed(norm(r.seek));
-    rows = [
-      ["位置偏差", m(r.error)],
-      ["趋近速度", fixed(norm(r.seek)) + " m/s"],
-      ["避障修正", fixed(norm(r.avoid)) + " m/s"],
-    ];
   } else if (w.k === "flocking") {
     label = r.neighbors.length ? "与邻居协调速度" : "独立跟随目标";
     explain =
@@ -310,66 +260,34 @@ function describe(w, i, history) {
       fixed(delta) +
       " ≈ " +
       fixed(w.p.align * delta);
-    rows = [
-      ["邻域半径", m(w.p.near)],
-      ["最近邻距离", m(r.min)],
-      ["目标距离", m(r.error)],
-    ];
-  } else if (w.k === "crossing") {
-    label =
-      r.gap < 0
-        ? "存在重叠"
-        : r.avoid && norm(r.avoid) > 0.01
-          ? "避障修正中"
-          : "向对侧目标移动";
-    explain = "净间距为中心距离减去双方半径。" + "橙色虚线圈显示避障触发范围。";
-    const near = w.robots
-      .concat(w.obs)
-      .filter((b) => b !== r)
-      .sort(
-        (a, b) => distance(a.pos, r.pos) - a.r - distance(b.pos, r.pos) + b.r,
-      )[0];
-    title = "最小净间距";
-    formula =
-      "g = d − rᵢ − rⱼ<br>" +
-      fixed(distance(r.pos, near.pos)) +
-      " − " +
-      fixed(r.r) +
-      " − " +
-      fixed(near.r) +
-      " ≈ " +
-      fixed(r.gap);
-    rows = [
-      ["剩余距离", m(r.error)],
-      ["最小净间距", m(r.gap)],
-      ["最近邻距离", m(r.min)],
-    ];
-  }
-  rows.push(["限速后指令", fixed(v) + " m/s"]);
-  el("behavior").textContent = label;
-  el("explain").textContent = explain;
-  el("law").textContent = title;
-  if (el("formula").dataset.content !== formula) {
-    el("formula").innerHTML = formula;
-    el("formula").dataset.content = formula;
-  }
-  const values = el("values");
-  if (
-    values.children.length !== rows.length ||
-    rows.some(
-      ([label], i) =>
-        values.children[i].firstElementChild.textContent !== label,
-    )
-  )
-    values.innerHTML = stats(rows);
-  else
-    rows.forEach(([, value], i) => {
-      const cell = values.children[i].lastElementChild;
-      if (cell.textContent !== value) cell.textContent = value;
-    });
-  const [name, value] = metric(w);
-  el("indicator").textContent = name;
-  el("reading").textContent = m(value);
-  plot(history);
-  el("clock").textContent = fixed(w.t) + " s";
+  } else return clearanceDetail(w, i);
+  return { label, explain, title, formula };
+}
+function clearanceDetail(w, i) {
+  const r = w.robots[i];
+  let label, explain, title, formula;
+  label =
+    r.gap < 0
+      ? "存在重叠"
+      : r.avoid && norm(r.avoid) > 0.01
+        ? "避障修正中"
+        : "向对侧目标移动";
+  explain = "净间距为中心距离减去双方半径。" + "橙色虚线圈显示避障触发范围。";
+  const near = w.robots
+    .concat(w.obs)
+    .filter((b) => b !== r)
+    .sort(
+      (a, b) => distance(a.pos, r.pos) - a.r - distance(b.pos, r.pos) + b.r,
+    )[0];
+  title = "最小净间距";
+  formula =
+    "g = d − rᵢ − rⱼ<br>" +
+    fixed(distance(r.pos, near.pos)) +
+    " − " +
+    fixed(r.r) +
+    " − " +
+    fixed(near.r) +
+    " ≈ " +
+    fixed(r.gap);
+  return { label, explain, title, formula };
 }

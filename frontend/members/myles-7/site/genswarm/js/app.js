@@ -3,7 +3,6 @@ let key = "shaping",
   world = createWorld(key, defaults(key)),
   selected = 0,
   playing = true,
-  historyLive = [],
   elapsed = 0,
   drag = null,
   ticks = 0,
@@ -11,16 +10,15 @@ let key = "shaping",
 const nav = document.querySelector("nav");
 function play(on) {
   playing = on;
-  el("freeze").textContent = el("play").textContent = on ? "暂停" : "播放";
+  el("hold").textContent =
+    el("freeze").textContent =
+    el("play").textContent =
+      on ? "暂停" : "播放";
   dirty = true;
 }
 function paint() {
-  draw(world, selected);
-  const history = historyLive.slice(-150);
-  if (!history.length || history.at(-1)[0] !== world.t)
-    history.push([world.t, metric(world)[1]]);
-  else history[history.length - 1] = [world.t, metric(world)[1]];
-  describe(world, selected, history);
+  draw(world, selected, skillIndex);
+  showPrinciple(world, selected);
   updateCharts(world, selected);
   dirty = false;
 }
@@ -31,7 +29,8 @@ function refreshAgent() {
     .join("");
   el("agent").value = selected;
   el("chartAgent").innerHTML = el("agent").innerHTML;
-  el("chartAgent").value = selected;
+  el("paperAgent").innerHTML = el("agent").innerHTML;
+  el("paperAgent").value = el("chartAgent").value = selected;
 }
 function updateField(id) {
   const input = el(id),
@@ -101,19 +100,18 @@ function resetLive() {
   world = createWorld(key, world.p);
   resetCharts(world);
   ticks = 0;
-  historyLive = [];
   elapsed = 0;
   refreshAgent();
   dirty = true;
 }
 function changeScene() {
+  skillIndex = key === "crossing" ? 2 : 1;
   selected = 0;
   drag = null;
   panel(false);
   world = createWorld(key, defaults(key));
   elapsed = 0;
   ticks = 0;
-  historyLive = [];
   resetCharts(world);
   for (const btn of nav.children)
     btn.setAttribute("aria-pressed", btn.dataset.key === key);
@@ -153,11 +151,17 @@ Object.entries(scenes).forEach(([k, name], i) => {
   };
   nav.append(b);
 });
-el("agent").onchange = el("chartAgent").onchange = (e) => {
-  selected = +e.target.value;
-  el("agent").value = el("chartAgent").value = selected;
-  dirty = true;
-};
+el("paperAgent").onchange =
+  el("agent").onchange =
+  el("chartAgent").onchange =
+    (e) => {
+      selected = +e.target.value;
+      el("paperAgent").value =
+        el("agent").value =
+        el("chartAgent").value =
+          selected;
+      dirty = true;
+    };
 el("defaults").onclick = changeScene;
 el("restart").onclick = () => {
   resetLive();
@@ -173,10 +177,7 @@ el("back").onclick = () => {
   el("jump").focus({ preventScroll: true });
 };
 el("trails").onchange = () => (dirty = true);
-el("method").onclick = () => {
-  play(false);
-  document.querySelector("dialog").showModal();
-};
+connectPrinciple();
 function panel(open) {
   el("controls").classList.toggle("open", open);
   el("quick").setAttribute("aria-expanded", open);
@@ -259,8 +260,6 @@ function animate(now) {
         }
       if (ticks % 6 === 0) {
         sampleCharts(world);
-        historyLive.push([world.t, metric(world)[1]]);
-        if (historyLive.length > 150) historyLive.shift();
       }
     }
   }
