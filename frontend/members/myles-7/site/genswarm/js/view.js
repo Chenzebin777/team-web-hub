@@ -100,7 +100,7 @@ function draw(w, selected) {
   c.setLineDash([]);
   c.fillText("m", width - 11, h - 5);
   const focus = w.robots[selected];
-  if (w.k === "shaping" && !w.recorded) {
+  if (w.k === "shaping") {
     w.robots.forEach((r, i) => {
       if (i || w.p.shape !== 3)
         line(
@@ -116,8 +116,8 @@ function draw(w, selected) {
     for (const r of w.robots)
       for (const b of r.neighbors)
         line(point(r.pos), point(b.pos), "#52e4ff23");
-    if (!w.recorded)
-      circle(point(focus.pos), w.p.near * s, cyan + "72", cyan + "08", [5, 6]);
+
+    circle(point(focus.pos), w.p.near * s, cyan + "72", cyan + "08", [5, 6]);
     for (const b of focus.neighbors)
       line(point(focus.pos), point(b.pos), cyan + "99", 1.4);
   }
@@ -138,7 +138,7 @@ function draw(w, selected) {
       line(plus(q, [i - 25, 25]), plus(q, [i + 25, -25]), "#69869f");
     c.restore();
   }
-  if (w.k === "crossing" && !w.recorded)
+  if (w.k === "crossing")
     circle(
       point(focus.pos),
       s * (focus.r + w.p.safe),
@@ -262,7 +262,7 @@ function describe(w, i, history) {
       "期望半径 " +
       m(Math.abs(gap)) +
       "。" +
-      (w.recorded ? "" : "机器人追踪圆周上的移动分配点。");
+      "机器人追踪圆周上的移动分配点。";
     title = "径向误差";
     formula =
       "e = | ‖p − pₜ‖ − R |<br>| " +
@@ -276,7 +276,7 @@ function describe(w, i, history) {
       ["期望半径", m(w.p.radius)],
       ["径向误差", m(Math.abs(gap))],
     ];
-  } else if (w.k === "shaping" && !w.recorded) {
+  } else if (w.k === "shaping") {
     label = r.error < 0.05 ? "已到达编队位置" : "向分配点靠拢";
     explain = "虚线连接机器人与分配点。位置偏差越小，趋近速度越低。";
     title = "目标趋近速度";
@@ -292,7 +292,7 @@ function describe(w, i, history) {
       ["趋近速度", fixed(norm(r.seek)) + " m/s"],
       ["避障修正", fixed(norm(r.avoid)) + " m/s"],
     ];
-  } else if (w.k === "flocking" && !w.recorded) {
+  } else if (w.k === "flocking") {
     label = r.neighbors.length ? "与邻居协调速度" : "独立跟随目标";
     explain =
       "圆内有 " +
@@ -322,9 +322,7 @@ function describe(w, i, history) {
         : r.avoid && norm(r.avoid) > 0.01
           ? "避障修正中"
           : "向对侧目标移动";
-    explain =
-      "净间距为中心距离减去双方半径。" +
-      (w.recorded ? "虚线指向记录的终点。" : "橙色虚线圈显示避障触发范围。");
+    explain = "净间距为中心距离减去双方半径。" + "橙色虚线圈显示避障触发范围。";
     const near = w.robots
       .concat(w.obs)
       .filter((b) => b !== r)
@@ -346,32 +344,8 @@ function describe(w, i, history) {
       ["最小净间距", m(r.gap)],
       ["最近邻距离", m(r.min)],
     ];
-  } else {
-    label = "实验轨迹分析";
-    explain =
-      w.k === "shaping"
-        ? "以所有机器人的平均位置为质心，观察队形展开程度。"
-        : "连线表示相距 1 m 以内的机器人，观察局部聚集程度。";
-    const center = average(w.robots.map((b) => b.pos)),
-      a = diff(r.pos, center);
-    title = "到集群质心的距离";
-    formula =
-      "d = ‖p − p̄‖<br>√(" +
-      fixed(Math.abs(a[0])) +
-      "² + " +
-      fixed(Math.abs(a[1])) +
-      "²) ≈ " +
-      fixed(norm(a));
-    rows = [
-      ["质心距离", m(norm(a))],
-      ["最近邻距离", m(r.min)],
-      ["最小净间距", m(r.gap)],
-    ];
   }
-  rows.push([
-    w.recorded ? "速度（差分估算）" : "限速后指令",
-    w.recorded && !w.index ? "—" : fixed(v) + " m/s",
-  ]);
+  rows.push(["限速后指令", fixed(v) + " m/s"]);
   el("behavior").textContent = label;
   el("explain").textContent = explain;
   el("law").textContent = title;
@@ -397,8 +371,5 @@ function describe(w, i, history) {
   el("indicator").textContent = name;
   el("reading").textContent = m(value);
   plot(history);
-  el("clock").textContent =
-    fixed(w.t) +
-    " s" +
-    (w.recorded ? " / " + fixed(records[w.k].frames.at(-1)[0]) + " s" : "");
+  el("clock").textContent = fixed(w.t) + " s";
 }

@@ -18,7 +18,7 @@ def check_layout(page, width, height):
         assert page.locator("#controls.open").is_visible()
         page.locator("#closePanel").click()
     if width >= 1366:
-        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+        assert page.evaluate("document.querySelector('main').getBoundingClientRect().bottom <= innerHeight")
         assert page.evaluate("Array.from(document.querySelectorAll('aside')).every(e => e.scrollHeight <= e.clientHeight)")
 
 
@@ -64,19 +64,26 @@ def check_scene(page, key):
     timestamp = page.evaluate("world.t")
     page.wait_for_timeout(100)
     assert page.evaluate("world.t") == timestamp
-    page.locator("#replay").click()
-    page.locator("#seek").press("End")
-    assert page.evaluate("!playing && world.t===records[key].frames.at(-1)[0]")
-    assert page.evaluate("!document.querySelector('#inputs input')")
-    assert page.evaluate("historyReplay.every(pair=>pair.every(Number.isFinite))")
-    page.locator("#seek").press("Home")
-    assert page.evaluate("world.t") == 0
-    page.locator("#play").click()
-    page.wait_for_function("world.index > 0")
-    page.locator("#live").click()
-    assert page.evaluate("world.p.count===+el('count').value && !world.recorded")
+    assert not page.locator("#replay, #seek").count()
+    page.locator("#jump").click()
+    page.wait_for_function("visible && charts.every(c => c.canvas.width > 0 && c.value.textContent)")
+    assert page.locator("#charts canvas").count() == 4
+    page.locator("#chartAgent").select_option("1")
+    page.wait_for_function("previousAgent===1 && el('agent').value==='1'")
+    page.locator("#windowSize").select_option("15")
+    page.locator("#task").hover(position={"x": 48, "y": 65})
+    page.wait_for_function("hover!==null && charts.every(c=>c.labels[0].textContent===charts[0].labels[0].textContent)")
+    assert page.evaluate("samples.every(s=>s.agents.length===world.p.count && s.agents.flat(2).every(Number.isFinite))")
+    assert page.evaluate("charts[0].value.textContent.includes(fixed(samples[0].agents[1][0][0]))")
+    page.locator("#freeze").click()
+    page.wait_for_function("world.t>0.6")
+    page.locator("#freeze").click()
+    assert page.evaluate("!playing")
+    page.locator("#back").click()
+    assert page.evaluate("window.scrollY===0")
     page.locator("#defaults").click()
     assert page.evaluate("world.p.count===defaults(key).count")
+    assert page.evaluate("samples[0].time===0 && samples.every(s=>s.agents.length===world.p.count)")
     print(key, "OK")
 
 

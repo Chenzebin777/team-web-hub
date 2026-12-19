@@ -25,7 +25,6 @@ header,
 .row,
 h1,
 nav,
-.segment,
 #legend,
 .tools,
 label {
@@ -80,8 +79,7 @@ h3 {
   color: #c4d9ed;
 }
 button,
-select,
-.segment {
+select {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: #0c223a;
@@ -98,17 +96,10 @@ button:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--cyan);
 }
-.segment {
-  padding: 3px;
-  background: #061424;
-  gap: 2px;
-}
-.segment button,
 nav button {
   background: none;
   border-color: transparent;
 }
-.segment [aria-pressed="true"],
 #play {
   background: var(--cyan);
   color: #042033;
@@ -265,10 +256,7 @@ canvas {
   margin-left: auto;
   color: var(--dim);
 }
-.tools #seek {
-  width: 80px;
-  flex: 1;
-}
+
 .focus {
   border: 1px solid #194563;
   background: #09243b;
@@ -427,10 +415,7 @@ dialog::backdrop {
   .tools {
     gap: 5px;
   }
-  .tools #seek {
-    flex-basis: 100%;
-    order: -1;
-  }
+
   aside {
     overflow: visible;
     padding: 13px;
@@ -483,10 +468,77 @@ a {
   h1 svg {
     display: none;
   }
-  .segment button {
-    padding: 6px 4px;
-  }
+
   #inputs {
     grid-template-columns: 1fr;
+  }
+}
+
+#jump,
+#back {
+  color: var(--cyan);
+}
+#analysis {
+  margin-top: 16px;
+  gap: 12px;
+  outline: none;
+}
+.chartsHead {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.chartsHead h2 {
+  margin-right: auto;
+}
+#charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#charts article {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #051424;
+  padding: 14px;
+  min-width: 0;
+}
+#charts canvas {
+  height: clamp(195px, 29vh, 306px);
+  margin: 5px 0;
+}
+#charts canvas:not(#paths) {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+#charts h3 {
+  font-size: 15px;
+  color: #e4f3ff;
+  font-weight: 600;
+}
+#charts output {
+  color: #51e1b2;
+}
+.caption {
+  color: #a4c0d9;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  #charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chartsHead h2 {
+    width: 100%;
+  }
+  #analysis {
+    padding: 10px;
+  }
+  #charts article {
+    padding: 9px;
+  }
+  .chartsHead select,
+  .chartsHead button {
+    font-size: 12px;
+    padding: 5px;
   }
 }

@@ -196,56 +196,6 @@ function advance(w) {
     for (const r of w.robots) r.goal = mul(r.goal, -1);
   compute(w);
 }
-function recorded(k, index) {
-  const { frames, entities, radius } = records[k],
-    frame = frames[index],
-    prev = frames[Math.max(0, index - 1)];
-  const w = {
-    k,
-    t: frame[0],
-    index,
-    recorded: true,
-    p: { radius },
-    robots: [],
-    obs: [],
-    target: null,
-  };
-  entities.forEach(([type, r, goal], i) => {
-    const pos = frame[i + 1];
-    if (type === "Prey") {
-      w.target = pos;
-      return;
-    }
-    if (type === "Obstacle") {
-      w.obs.push({ pos, r });
-      return;
-    }
-    const v = index
-      ? mul(diff(pos, prev[i + 1]), 1 / (frame[0] - prev[0]))
-      : [0, 0];
-    const trail = frames
-      .slice(Math.max(0, index - 42), index + 1)
-      .map((f) => f[i + 1]);
-    w.robots.push({
-      pos,
-      r,
-      goal,
-      v,
-      next: v,
-      trail,
-      error: goal ? distance(pos, goal) : 0,
-    });
-  });
-  for (const r of w.robots) {
-    const others = w.robots.filter((b) => b !== r);
-    r.min = Math.min(...others.map((b) => distance(b.pos, r.pos)));
-    r.gap = Math.min(
-      ...others.concat(w.obs).map((b) => distance(b.pos, r.pos) - r.r - b.r),
-    );
-    r.neighbors = others.filter((b) => distance(b.pos, r.pos) < 1);
-  }
-  return w;
-}
 function metric(w) {
   const list = w.robots;
   if (w.k === "crossing")
@@ -263,14 +213,5 @@ function metric(w) {
         0,
       ) / list.length,
     ];
-  if (!w.recorded)
-    return [
-      "平均位置误差",
-      list.reduce((v, r) => v + r.error, 0) / list.length,
-    ];
-  const center = average(list.map((r) => r.pos));
-  return [
-    "平均质心距离",
-    list.reduce((v, r) => v + distance(r.pos, center), 0) / list.length,
-  ];
+  return ["平均位置误差", list.reduce((v, r) => v + r.error, 0) / list.length];
 }

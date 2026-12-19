@@ -30,9 +30,7 @@
           </g></svg
         >GenSwarm <small>多机器人集群行为生成与控制</small>
       </h1>
-      <div class="segment">
-        <button id="live">实时仿真</button><button id="replay">实验回放</button>
-      </div>
+      <button id="jump">查看轨迹与曲线 ↓</button>
     </header>
     <nav aria-label="场景"></nav>
     <main>
@@ -64,14 +62,7 @@
             <option>0.5×</option>
             <option selected>1×</option>
             <option>2×</option></select
-          ><input
-            type="range"
-            id="seek"
-            min="0"
-            step="1"
-            aria-label="实验进度"
-            hidden
-          /><label><input id="trails" type="checkbox" checked />轨迹</label
+          ><label><input id="trails" type="checkbox" checked />轨迹</label
           ><button id="expand">放大</button>
         </div>
       </section>
@@ -99,6 +90,22 @@
         </div>
       </aside>
     </main>
+    <section id="analysis" tabindex="-1" aria-label="轨迹与实时曲线">
+      <div class="row chartsHead">
+        <h2>轨迹与实时曲线</h2>
+        <select id="chartAgent" aria-label="分析机器人"></select>
+        <select id="windowSize" aria-label="时间窗口">
+          <option value="15">最近 15 秒</option>
+          <option value="30" selected>最近 30 秒</option>
+          <option value="60">最近 60 秒</option>
+        </select>
+        <button id="freeze">暂停</button><button id="back">返回仿真 ↑</button>
+      </div>
+      <p id="hint">
+        在曲线上移动指针，同步查看对应时刻的位置与读数。实线为选中机器人，虚线为集群平均值，净间距图取集群最小值。
+      </p>
+      <div id="charts"></div>
+    </section>
     <dialog>
       <form method="dialog">
         <div class="row">
@@ -111,10 +118,7 @@
         GenSwarm
         利用大语言模型把自然语言任务拆解为机器人可执行的技能。全局规划确定分工和目标，局部策略根据环境与邻近机器人调整运动。
       </p>
-      <p>
-        实时仿真使用浏览器内的简化控制律，展示执行阶段的运动与避障。实验回放读取本地
-        GenSwarm 复现实验导出的采样轨迹，按原记录时间播放。
-      </p>
+      <p>实时仿真使用浏览器内的简化控制律，展示执行阶段的运动与避障。</p>
       <p>
         <a
           href="https://github.com/WindyLab/GenSwarm"
@@ -124,9 +128,10 @@
         >
       </p>
     </dialog>
-    <script src="js/records.js"></script>
+
     <script src="js/model.js"></script>
     <script src="js/view.js"></script>
+    <script src="js/charts.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>
