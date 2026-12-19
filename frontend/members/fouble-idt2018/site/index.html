@@ -12,6 +12,37 @@
   <span class="status" id="status" role="status">就绪</span>
 </header>
 <main>
+  <section class="panel trajectory-panel" aria-label="轨迹记录回放">
+    <div class="section-head"><div><span class="kicker">坐标记录可视化</span><h2>二维轨迹回放</h2></div><span class="light-tag" id="trajectorySource">固定路线示例</span></div>
+    <div class="trajectory-grid">
+      <aside class="trajectory-control">
+        <label for="trajectoryFile">导入轨迹 CSV</label>
+        <input id="trajectoryFile" type="file" accept=".csv,text/csv">
+        <p class="small">CSV 表头为 time,id,x,y。轨迹记录使用相同的时间及坐标单位。</p>
+        <button id="trajectoryExample">载入固定路线示例</button>
+        <label for="trajectorySpeed">回放速度 <output id="trajectorySpeedLabel">8 帧/秒</output></label>
+        <input id="trajectorySpeed" type="range" min="1" max="24" value="8">
+        <div class="button-row"><button id="trajectoryPlay" class="primary">播放</button><button id="trajectoryPause" disabled>暂停</button></div>
+        <button id="trajectoryReset">回到起点</button>
+        <p id="trajectoryMessage" class="small" role="status">当前数据为预设路线点，仅用于演示坐标回放。</p>
+      </aside>
+      <div class="trajectory-center">
+        <svg id="trajectoryPlot" class="chart" viewBox="0 0 600 420" role="img" aria-label="二维坐标记录回放图"></svg>
+        <label for="trajectoryProgress">记录帧 <output id="trajectoryProgressLabel"></output></label>
+        <input id="trajectoryProgress" type="range" min="0" max="1" value="0">
+      </div>
+      <aside class="trajectory-stats">
+        <h3>回放状态</h3>
+        <div class="metric"><span>当前状态</span><strong id="trajectoryStatus">就绪</strong></div>
+        <div class="metric"><span>记录时间</span><strong id="trajectoryTime">—</strong></div>
+        <div class="metric"><span>记录帧</span><strong id="trajectoryFrame">—</strong></div>
+        <div class="metric"><span>轨迹数量</span><strong id="trajectoryCount">—</strong></div>
+        <h3 class="matrix-title">最近记录位置</h3>
+        <div class="table-scroll"><table class="trajectory-table"><thead><tr><th>ID</th><th>X</th><th>Y</th><th>时间</th></tr></thead><tbody id="trajectoryPositions"></tbody></table></div>
+        <p class="small">SCIADRO 实际飞行坐标待提供。上图默认示例为预设路线点。</p>
+      </aside>
+    </div>
+  </section>
   <section class="dashboard" aria-label="教学实验">
     <aside class="panel controls">
       <h2>实验设置</h2>
@@ -89,5 +120,6 @@
 </main>
 <script src="data.js"></script>
 <script src="app.js"></script>
+<script src="trajectory.js"></script>
 </body>
 </html>
