@@ -313,6 +313,15 @@ select {
 .field label input[type="number"] { margin-left: auto; }
 .field label b { min-width: 30px; text-align: right; }
 
+.field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.count-edit { display: inline-flex; align-items: center; gap: 3px; }
+.count-edit button { display: grid; place-items: center; width: 25px; height: 26px; padding: 0; border-radius: 3px; font-size: 15px; line-height: 1; }
+.count-edit button:hover { border-color: var(--cyan); }
+.count-edit input { width: 48px; height: 26px; margin: 0; padding: 2px 4px; border: 1px solid #28607b; border-radius: 3px; background: #061627; color: var(--text); text-align: center; font: 13px var(--mono); }
+.count-edit input::-webkit-inner-spin-button, .count-edit input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.count-edit input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.count-note { margin-top: 6px; line-height: 1.55; }
+
 .pill[data-state="running"] { color: #62f0c0; border-color: #268166; }
 .pill[data-state="running"]::before { content: "● "; }
 .pill[data-state="paused"] { color: var(--warning); border-color: #80663d; }
@@ -395,8 +404,19 @@ select {
         <option value="MAAC-G">MAAC-G</option>
       </select>
     </div>
-    <div class="field"><label for="uav-count">无人机数量 <b id="uavValue">10</b></label><input id="uav-count" type="range" min="1" max="50" step="1" value="10"></div>
-    <div class="field"><label for="target-count">目标数量 <b id="targetValue">10</b></label><input id="target-count" type="range" min="1" max="50" step="1" value="10"></div>
+    <div class="field">
+      <div class="field-head"><label for="uav-count">无人机数量</label>
+        <span class="count-edit"><button type="button" id="uav-minus" aria-label="减少无人机">−</button><input id="uav-number" type="number" min="1" max="50" step="1" value="10" inputmode="numeric" aria-label="无人机数量精确输入"><button type="button" id="uav-plus" aria-label="增加无人机">+</button></span>
+      </div>
+      <input id="uav-count" type="range" min="1" max="50" step="1" value="10">
+    </div>
+    <div class="field">
+      <div class="field-head"><label for="target-count">目标数量</label>
+        <span class="count-edit"><button type="button" id="target-minus" aria-label="减少目标">−</button><input id="target-number" type="number" min="1" max="50" step="1" value="10" inputmode="numeric" aria-label="目标数量精确输入"><button type="button" id="target-plus" aria-label="增加目标">+</button></span>
+      </div>
+      <input id="target-count" type="range" min="1" max="50" step="1" value="10">
+      <p class="note count-note" id="countNote">历史示例：从 seed 21001 的 10/10 评估记录中取前 N 架无人机、前 M 个目标重新统计（各 1–10）。</p>
+    </div>
     <div class="field"><label for="horizon-count">任务时限 <b id="horizonValue">200</b></label><input id="horizon-count" type="range" min="20" max="200" step="10" value="200"></div>
     <div class="field"><label for="fps-count">演示速度（步/秒上限）<b id="fpsValue">10</b></label><input id="fps-count" type="range" min="1" max="30" step="1" value="10"></div>
     <div class="field"><label for="source">数据来源</label>
@@ -866,13 +886,15 @@ function incrementLiveRun(run) {
   run.series.push(evaluateFrame(point.uav, point.target, applied));
 }
 
-function buildHistoryRun(method) {
+function buildHistoryRun(method, uavCount, targetCount) {
   const trace = data.traces[method];
+  const wantedUav = clamp(Math.trunc(Number(uavCount) || trace.uav[0].length), 1, trace.uav[0].length);
+  const wantedTarget = clamp(Math.trunc(Number(targetCount) || trace.target[0].length), 1, trace.target[0].length);
   const frames = [];
   const series = [];
   for (let t = 0; t < trace.uav.length; t++) {
-    const uav = trace.uav[t].map(point => [...point]);
-    const targets = trace.target[t].map(point => [...point]);
+    const uav = trace.uav[t].slice(0, wantedUav).map(point => [...point]);
+    const targets = trace.target[t].slice(0, wantedTarget).map(point => [...point]);
     const frame = { uav, target: targets, headings: null, decisions: null };
     frames.push(frame);
     series.push(evaluateFrame(uav, targets, null));
@@ -880,7 +902,7 @@ function buildHistoryRun(method) {
   return {
     id: ++state.runSequence,
     kind: "history",
-    config: { seed: 21001, method, uav: frames[0].uav.length, target: frames[0].target.length,
+    config: { seed: 21001, method, uav: wantedUav, target: wantedTarget,
       horizon: frames.length - 1, fps: 10, source: "history" },
     frames, series, recorded: true,
   };
@@ -910,10 +932,12 @@ function setBadge(kind, text) {
 }
 
 function updateLabels() {
-  for (const key of ["uav", "target", "horizon", "fps"]) {
-    const input = $(key + "-count");
-    if (input) $(key + "Value").textContent = input.value;
+  for (const kind of ["uav", "target"]) {
+    const range = $(kind + "-count"), number = $(kind + "-number");
+    if (range && number) number.value = range.value;
   }
+  $("horizonValue").textContent = $("horizon-count").value;
+  $("fpsValue").textContent = $("fps-count").value;
 }
 
 function readControls() {
@@ -938,22 +962,47 @@ function setControls(config) {
   updateLabels();
 }
 
+function rerunIfAuto() {
+  if (!$("auto").checked) return false;
+  if ($("source").value === "live") applyAndRun();
+  else loadHistoryAtEnd($("method-select").value);
+  return true;
+}
+
+function setCount(kind, requested) {
+  const limit = Number($(kind + "-count").max) || LIMITS[kind];
+  const next = clamp(Math.trunc(Number(requested) || 1), 1, limit);
+  $(kind + "-count").value = String(next);
+  $(kind + "-number").value = String(next);
+  updateLabels();
+  rerunIfAuto();
+}
+
 function syncSourceControls() {
   const history = $("source").value === "history";
-  for (const id of ["seed", "uav-count", "target-count", "horizon-count"]) $(id).disabled = history;
+  for (const [kind, liveMax] of [["uav", LIMITS.uav], ["target", LIMITS.target]]) {
+    const limit = history ? Math.min(10, liveMax) : liveMax;
+    $(kind + "-count").max = String(limit);
+    $(kind + "-number").max = String(limit);
+    $(kind + "-count").value = String(clamp(Number($(kind + "-count").value) || 10, 1, limit));
+  }
+  for (const id of ["seed", "horizon-count"]) $(id).disabled = history;
   if (history) {
     $("seed").value = 21001;
-    $("uav-count").value = 10;
-    $("target-count").value = 10;
     $("horizon-count").value = 200;
-    updateLabels();
   }
+  $("countNote").textContent = history
+    ? "历史示例：从 seed 21001 的 10/10 评估记录中取前 N 架无人机、前 M 个目标重新统计（各 1–10）。"
+    : "实时推理：1–50 架无人机 / 1–50 个目标；可用滑条、数字框或 ± 调节，自动模式下会立即重跑。";
+  updateLabels();
 }
 
 function readConfigForSource() {
   const source = $("source").value;
   if (source === "history") {
-    return { seed: 21001, method: $("method-select").value, uav: 10, target: 10,
+    return { seed: 21001, method: $("method-select").value,
+      uav: clamp(Math.trunc(Number($("uav-count").value) || 10), 1, 10),
+      target: clamp(Math.trunc(Number($("target-count").value) || 10), 1, 10),
       horizon: 199, fps: clamp(Math.trunc(Number($("fps-count").value) || 10), 1, LIMITS.fps), source: "history" };
   }
   const config = readControls();
@@ -1015,7 +1064,7 @@ function applyAndRun() {
   const source = $("source").value;
   const config = readConfigForSource();
   if (source === "history") {
-    state.run = buildHistoryRun(config.method);
+    state.run = buildHistoryRun(config.method, config.uav, config.target);
     state.frame = 0;
     state.selected = 0;
     setBadge("history", "历史示例");
@@ -1035,7 +1084,7 @@ function loadDefaultView() {
   $("source").value = "history";
   setControls({ ...DEFAULTS, horizon: 200 });
   syncSourceControls();
-  state.run = buildHistoryRun("MAAC-R");
+  state.run = buildHistoryRun("MAAC-R", DEFAULTS.uav, DEFAULTS.target);
   state.frame = state.run.frames.length - 1;
   state.selected = 0;
   setBadge("history", "历史示例");
@@ -1044,10 +1093,11 @@ function loadDefaultView() {
 
 function loadHistoryAtEnd(method) {
   stopTimer();
-  state.run = buildHistoryRun(method || $("method-select").value);
+  syncSourceControls();
+  const config = readConfigForSource();
+  state.run = buildHistoryRun(method || config.method, config.uav, config.target);
   state.frame = state.run.frames.length - 1;
   state.selected = 0;
-  syncSourceControls();
   setBadge("history", "历史示例");
   renderAll();
 }
@@ -1523,15 +1573,23 @@ function init() {
   for (const key of ["uav", "target", "horizon", "fps"]) {
     $(key + "-count").addEventListener("input", updateLabels);
   }
+  for (const kind of ["uav", "target"]) {
+    const range = $(kind + "-count"), number = $(kind + "-number");
+    range.addEventListener("change", () => setCount(kind, range.value));
+    number.addEventListener("change", () => setCount(kind, number.value));
+    $(kind + "-minus").addEventListener("click", () => setCount(kind, Number(range.value) - 1));
+    $(kind + "-plus").addEventListener("click", () => setCount(kind, Number(range.value) + 1));
+  }
   $("method-select").addEventListener("change", () => {
-    if ($("auto").checked) applyAndRun();
+    if ($("auto").checked) {
+      if ($("source").value === "live") applyAndRun();
+      else loadHistoryAtEnd($("method-select").value);
+    }
     else if ($("source").value === "history") loadHistoryAtEnd($("method-select").value);
   });
-  for (const id of ["seed", "uav-count", "target-count", "horizon-count"]) {
+  for (const id of ["seed", "horizon-count"]) {
     $(id).addEventListener("change", () => {
-      if ($("auto").checked) {
-        if ($("source").value === "live") applyAndRun();
-      }
+      if ($("source").value === "live") rerunIfAuto();
     });
   }
   $("fps-count").addEventListener("change", () => {
