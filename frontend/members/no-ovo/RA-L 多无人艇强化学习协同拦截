@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARBoids 多 USV 协同目标防御 · 仿真调参台</title>
+<style>
+  :root{
+    --bg:#03080f;
+    --panel-a:rgba(9,29,58,.92);
+    --panel-b:rgba(5,15,32,.94);
+    --line:rgba(46,140,255,.26);
+    --line-soft:rgba(46,140,255,.14);
+    --cyan:#37c9ff;
+    --cyan-dim:#7fb2d8;
+    --txt:#cfe6fa;
+    --dim:#6f95b8;
+    --green:#26e0a6;
+    --orange:#ffb038;
+    --red:#ff5468;
+    --purple:#b98bff;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--txt);
+    font-family:"HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    font-size:12px;overflow:hidden;
+    background-image:
+      radial-gradient(1200px 600px at 50% -10%, rgba(24,90,180,.22), transparent 70%),
+      radial-gradient(900px 500px at 95% 100%, rgba(16,60,130,.18), transparent 70%);
+  }
+  .app{height:100vh;display:grid;grid-template-rows:54px minmax(0,1fr);gap:0}
+
+  /* ================= header ================= */
+  .hdr{
+    position:relative;display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px;background:linear-gradient(180deg,rgba(13,44,88,.95),rgba(4,12,26,.96));
+    border-bottom:1px solid rgba(56,150,255,.4);
+    box-shadow:0 6px 22px rgba(0,0,0,.55), inset 0 -14px 30px rgba(12,60,130,.25);
+  }
+  .hdr:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(80,200,255,.9),transparent)}
+  .hdr-left{display:flex;flex-direction:column;line-height:1.15;min-width:150px}
+  .clock{font-size:17px;font-weight:600;letter-spacing:1.5px;color:#dff2ff;font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(60,180,255,.65)}
+  .clock-sub{font-size:10px;color:var(--dim);letter-spacing:.5px}
+  .hdr-center{position:absolute;left:50%;top:0;bottom:0;transform:translateX(-50%);display:flex;align-items:center;gap:14px;pointer-events:none}
+  .deco{width:120px;height:8px;opacity:.85;
+    background:repeating-linear-gradient(90deg,rgba(90,190,255,.65) 0 3px,transparent 3px 9px);
+    clip-path:polygon(0 50%,8px 0,100% 0,100% 100%,8px 100%)}
+  .hdr-center h1{margin:0;font-size:20px;font-weight:600;letter-spacing:5px;color:#eaf7ff;
+    text-shadow:0 0 18px rgba(60,180,255,.85),0 0 4px rgba(180,230,255,.9);white-space:nowrap}
+  .hdr-right{display:flex;align-items:center;gap:8px}
+  .tabs{display:flex;gap:6px}
+  .tab{
+    cursor:pointer;padding:5px 11px;font-size:11px;letter-spacing:.6px;color:#93bede;
+    background:linear-gradient(180deg,rgba(24,76,146,.6),rgba(9,28,56,.55));
+    border:1px solid rgba(60,150,240,.35);border-radius:2px;transition:.15s;white-space:nowrap;
+  }
+  .tab:hover{color:#dcf3ff;border-color:rgba(90,190,255,.7)}
+  .tab.on{color:#04121f;font-weight:700;background:linear-gradient(180deg,#66dcff,#1c9edd);
+    border-color:#8ee6ff;box-shadow:0 0 14px rgba(60,190,255,.55)}
+  .runpill{display:flex;align-items:center;gap:6px;font-size:11px;color:#9fc6e4;
+    padding:4px 9px;border:1px solid var(--line);border-radius:2px;background:rgba(8,26,52,.7)}
+  .dot{width:6px;height:6px;border-radius:50%;background:#4b657f;display:inline-block}
+  .dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+  .dot.pause{background:var(--orange);box-shadow:0 0 8px var(--orange)}
+
+  /* ================= layout ================= */
+  .main{display:grid;grid-template-columns:308px minmax(0,1fr) 320px;gap:8px;padding:8px;min-height:0}
+  .col{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+  .center{display:grid;grid-template-rows:minmax(0,1.62fr) minmax(0,1fr);gap:8px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0}
+
+  .panel{
+    position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;
+    background:linear-gradient(180deg,var(--panel-a),var(--panel-b));
+    border:1px solid var(--line);
+    box-shadow:inset 0 0 26px rgba(20,80,170,.14), 0 4px 18px rgba(0,0,0,.35);
+  }
+  .panel:before,.panel:after{content:"";position:absolute;width:9px;height:9px;border:1px solid rgba(90,200,255,.75);pointer-events:none}
+  .panel:before{left:-1px;top:-1px;border-right:0;border-bottom:0}
+  .panel:after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+  .panel-h{
+    flex:0 0 30px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 9px;
+    background:linear-gradient(90deg,rgba(26,92,182,.5),rgba(12,38,74,.15));
+    border-bottom:1px solid var(--line-soft);
+  }
+  .panel-h .tt{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:1px;color:#daefff;white-space:nowrap}
+  .panel-h .tt i{width:3px;height:12px;background:linear-gradient(180deg,#7ee6ff,#1f9fe0);box-shadow:0 0 8px rgba(70,200,255,.9)}
+  .panel-h .ht{font-size:10px;color:var(--dim);letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .panel-h .ht em{font-style:normal;color:var(--cyan)}
+  .body{flex:1;min-height:0;display:flex;flex-direction:column}
+
+  .cwrap{position:relative;flex:1;min-height:0}
+  canvas{display:block;width:100%;height:100%}
+  .hud{position:absolute;left:10px;top:8px;display:flex;flex-direction:column;gap:2px;pointer-events:none;
+    font-size:10.5px;color:#9dc7e6;text-shadow:0 1px 3px #000}
+  .hud b{color:#7ff0ff;font-weight:600;font-variant-numeric:tabular-nums}
+  .hud .hl{display:flex;gap:8px;align-items:center}
+  .hud .hl span{width:64px;color:#6d94b6}
+  .legend{position:absolute;right:9px;bottom:7px;display:flex;gap:11px;font-size:10px;color:#8fb6d6;pointer-events:none}
+  .legend i{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:1px;vertical-align:-1px}
+
+  /* ================= sliders ================= */
+  .scroll{overflow-y:auto;overflow-x:hidden;min-height:0;padding:3px 8px 6px}
+  .scroll::-webkit-scrollbar{width:5px}
+  .scroll::-webkit-scrollbar-thumb{background:rgba(60,150,240,.45);border-radius:3px}
+  .scroll::-webkit-scrollbar-track{background:rgba(8,24,46,.5)}
+  .srow{display:grid;grid-template-columns:99px minmax(0,1fr) 42px;align-items:center;gap:5px;height:21px}
+  .slabel{font-size:10px;color:#93b9d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}
+  .sval{font-size:10px;color:#68e4ff;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sval em{font-style:normal;color:#7fa8c8;font-size:8.5px;margin-left:1px}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:11px;background:transparent;margin:0;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px;border-radius:2px;
+    background:linear-gradient(90deg,rgba(45,170,255,.85) 0%,rgba(45,170,255,.85) var(--p,50%),rgba(30,70,120,.65) var(--p,50%),rgba(30,70,120,.65) 100%);
+    box-shadow:inset 0 0 5px rgba(0,0,0,.6)
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:10px;height:12px;margin-top:-4px;border-radius:1px;
+    background:linear-gradient(180deg,#a6edff,#23a9e8);border:1px solid #cdf6ff;
+    box-shadow:0 0 9px rgba(60,200,255,.95)
+  }
+  input[type=range]::-moz-range-track{height:4px;background:rgba(30,70,120,.65);border-radius:2px}
+  input[type=range]::-moz-range-thumb{width:10px;height:12px;border:1px solid #cdf6ff;background:#2bb4ec;border-radius:1px}
+  .grp-t{display:flex;align-items:center;gap:6px;font-size:10px;color:#5f86a8;letter-spacing:1.2px;margin:7px 0 3px}
+  .grp-t:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-soft),transparent)}
+
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px 8px 6px}
+  .btn{
+    cursor:pointer;padding:5px 4px;font-size:11px;letter-spacing:.6px;color:#bfe6ff;text-align:center;
+    background:linear-gradient(180deg,rgba(26,86,164,.55),rgba(8,26,52,.65));
+    border:1px solid rgba(60,150,240,.4);border-radius:2px;transition:.15s;user-select:none
+  }
+  .btn:hover{color:#eafaff;border-color:#5cc8ff;box-shadow:0 0 10px rgba(60,190,255,.35) inset}
+  .btn.primary{color:#03121f;font-weight:700;background:linear-gradient(180deg,#63dcff,#1a9cda);border-color:#9ae9ff}
+  .btn.ghost{color:#8fb3d0}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .note{font-size:9px;color:#4f7799;line-height:1.45;padding:0 9px 5px}
+
+  /* ================= right panels ================= */
+  .grow{flex:1}
+  .gauge-row{display:flex;align-items:center;gap:6px;padding:5px 8px 0}
+  .gwrap{position:relative;flex:0 0 88px;height:88px}
+  .gcenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;padding-top:2px}
+  .gcenter b{font-size:21px;line-height:1;color:#8df3ff;font-variant-numeric:tabular-nums;text-shadow:0 0 16px rgba(60,220,255,.8)}
+  .gcenter span{font-size:8.5px;color:#6d94b6;margin-top:2px;letter-spacing:.4px}
+  .gstats{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px 5px}
+  .gs{background:rgba(12,40,78,.5);border:1px solid var(--line-soft);padding:3px 5px}
+  .gs span{display:block;font-size:8.5px;color:#6389a9;letter-spacing:.2px}
+  .gs b{font-size:12px;color:#7fe6ff;font-variant-numeric:tabular-nums;font-weight:600}
+  .bars{flex:0 0 62px;display:flex;align-items:flex-end;gap:5px;padding:2px 9px 4px;border-top:1px solid var(--line-soft);margin-top:3px}
+  .bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:1px}
+  .bar .bw{position:relative;width:100%;height:34px;display:flex;align-items:flex-end;justify-content:center}
+  .bar .bw i{display:block;width:42%;min-height:2px;border-radius:1px 1px 0 0;
+    background:linear-gradient(180deg,#7ff2ff,#1c8fd8);box-shadow:0 0 10px rgba(60,190,255,.55)}
+  .bar .bv{font-size:9px;color:#8fd8ff;font-variant-numeric:tabular-nums}
+  .bar .bl{font-size:8.5px;color:#587e9e}
+
+  .erows{flex:1;min-height:0;overflow-y:auto;padding:5px 9px 4px;display:flex;flex-direction:column;gap:5px}
+  .erow{display:grid;grid-template-columns:66px 1fr 52px;align-items:center;gap:6px;font-size:10.5px}
+  .erow .en{color:#8fb5d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ebar{height:6px;background:rgba(20,50,88,.9);position:relative;overflow:hidden;border:1px solid rgba(40,110,180,.25)}
+  .ebar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#1a86d8,#63e6ff);transition:width .25s}
+  .ebar i.g{background:linear-gradient(90deg,#12a97a,#38f0b4)}
+  .ebar i.o{background:linear-gradient(90deg,#c47a10,#ffc14d)}
+  .ebar i.r{background:linear-gradient(90deg,#b52536,#ff6a78)}
+  .ebar i.p{background:linear-gradient(90deg,#6b45c6,#c39bff)}
+  .erow .ev{text-align:right;color:#9fe8ff;font-variant-numeric:tabular-nums}
+  .ehead{font-size:9.5px;color:#547c9c;letter-spacing:.8px;margin:2px 0 -1px}
+
+  /* ================= 视图切换 ================= */
+  .vsw{display:flex;border:1px solid rgba(60,150,240,.4);border-radius:2px;overflow:hidden;margin-right:2px}
+  .vbtn{cursor:pointer;padding:5px 10px;font-size:11px;letter-spacing:.5px;color:#93bede;
+    background:linear-gradient(180deg,rgba(20,64,124,.55),rgba(8,24,48,.6));white-space:nowrap}
+  .vbtn+.vbtn{border-left:1px solid rgba(60,150,240,.25)}
+  .vbtn.on{color:#04121f;font-weight:700;background:linear-gradient(180deg,#66dcff,#1c9edd)}
+
+  /* ================= 图示视图 ================= */
+  .figview{
+    display:grid;grid-template-columns:272px minmax(0,1fr) 296px;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    gap:8px;padding:8px;
+    overflow-y:auto;overflow-x:hidden;min-height:0;height:100%;
+  }
+  .figview::-webkit-scrollbar{width:6px}
+  .figview::-webkit-scrollbar-thumb{background:rgba(60,150,240,.45);border-radius:3px}
+  .figview aside.col{overflow-y:auto;overflow-x:hidden}
+  .figgrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0;min-height:0}
+  .figcard{min-width:0;min-height:0;display:flex;flex-direction:column}
+  .figcard .cwrap{flex:1;min-height:120px;position:relative}
+  .figgrid{grid-auto-rows:1fr}
+  .figcard .shot{padding:7px;background:radial-gradient(120% 90% at 50% 0,rgba(14,44,84,.75),rgba(3,10,20,.85))}
+  .figcard .shot img{display:block;margin:0 auto;width:auto;height:auto;max-width:100%;max-height:46vh;border:1px solid rgba(80,170,255,.28);background:#fff}
+  .fbody{padding:8px 10px 9px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;min-height:0}
+  .fgrp{}
+  .fgrp h4{margin:0 0 5px;font-size:11px;font-weight:600;color:#bfe3ff;letter-spacing:.4px;display:flex;align-items:center;gap:6px}
+  .fgrp h4 b{color:#5ee0ff;font-weight:700}
+  .fgrp p{margin:0;font-size:10.5px;line-height:1.75;color:#8fb5d4}
+  .fgrp p span{color:#cfe9ff}
+  .flg{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin-top:2px}
+  .flg span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+  .flg i{display:inline-block;width:13px;height:3px;border-radius:1px}
+  .flg em{font-style:normal;font-size:10px;color:#93b8d6}
+  .klist{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:7px}
+  .klist li{position:relative;padding-left:12px;font-size:10.5px;line-height:1.7;color:#9dbfdb}
+  .klist li:before{content:"";position:absolute;left:0;top:6px;width:4px;height:4px;background:#37c9ff;box-shadow:0 0 6px rgba(60,200,255,.9)}
+  .klist li b{color:#d8f0ff;font-weight:600}
+  table.rt{width:100%;border-collapse:collapse;font-size:10.5px;font-variant-numeric:tabular-nums}
+  table.rt th{
+    text-align:left;font-weight:500;color:#8fb5d4;letter-spacing:.5px;font-size:10px;
+    padding:6px 8px;background:rgba(16,52,96,.55);border-bottom:1px solid rgba(60,150,240,.25);white-space:nowrap}
+  table.rt td{padding:6px 8px;color:#bcd9ef;border-bottom:1px solid rgba(46,140,255,.1);white-space:nowrap}
+  table.rt tr:hover td{background:rgba(30,90,160,.16)}
+  table.rt td b{color:#e7f6ff;font-weight:600}
+  table.rt td .st{display:inline-block;padding:1px 7px;border-radius:2px;font-size:9.5px;border:1px solid}
+  table.rt td .st.ok{color:#2ce4a4;border-color:rgba(44,228,164,.45);background:rgba(20,120,90,.18)}
+  table.rt td .st.warn{color:#ffc14d;border-color:rgba(255,193,77,.45);background:rgba(120,80,10,.18)}
+  .wide{grid-column:1/-1}
+
+  /* ================= 进度条 ================= */
+  .progrow{display:grid;grid-template-columns:92px minmax(0,1fr) 118px;align-items:center;gap:14px;padding:9px 12px 11px}
+  .progbtn{
+    cursor:pointer;text-align:center;padding:5px 6px;font-size:11px;letter-spacing:.4px;
+    color:#8fb5d4;border:1px solid rgba(60,150,240,.35);border-radius:2px;
+    background:linear-gradient(180deg,rgba(20,64,124,.5),rgba(8,24,48,.55));transition:.15s;white-space:nowrap
+  }
+  .progbtn:hover{color:#dcf3ff;border-color:rgba(90,190,255,.7)}
+  .progbtn.on{color:#04121f;font-weight:700;background:linear-gradient(180deg,#ffc14d,#e08b1c);border-color:#ffd27a;
+    box-shadow:0 0 12px rgba(255,180,60,.45)}
+  .pbar{position:relative;min-width:0}
+  .pbar input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;background:transparent;margin:0;cursor:pointer}
+  .pbar input[type=range]::-webkit-slider-runnable-track{
+    height:8px;border-radius:0;border:1px solid rgba(60,150,240,.45);
+    background:linear-gradient(90deg,rgba(45,170,255,.9) 0%,rgba(45,170,255,.9) var(--p,0%),rgba(16,44,80,.9) var(--p,0%),rgba(16,44,80,.9) 100%);
+    box-shadow:inset 0 0 6px rgba(0,0,0,.6)
+  }
+  .pbar input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:12px;height:18px;margin-top:-6px;border-radius:2px;
+    background:linear-gradient(180deg,#eafaff,#5fd4ff);border:1px solid #9fe9ff;
+    box-shadow:0 0 10px rgba(70,200,255,.9);cursor:pointer
+  }
+  .pbar input[type=range]::-moz-range-track{height:8px;background:rgba(16,44,80,.9);border:1px solid rgba(60,150,240,.45)}
+  .pbar input[type=range]::-moz-range-thumb{width:12px;height:18px;border-radius:2px;background:#5fd4ff;border:1px solid #9fe9ff}
+  .pticks{display:flex;justify-content:space-between;margin-top:3px;font-size:9px;color:#527d9e;font-variant-numeric:tabular-nums}
+  .progval{text-align:right;font-size:11px;color:#7ea9c9;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .progval b{color:#8fe8ff;font-size:14px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="clock-sub" id="clockSub">—</div>
+    </div>
+    <div class="hdr-center">
+      <div class="deco"></div>
+      <h1>多 USV 协同目标防御仿真平台</h1>
+      <div class="deco" style="transform:scaleX(-1)"></div>
+    </div>
+    <div class="hdr-right">
+      <div class="vsw" id="vsw">
+        <div class="vbtn on" data-view="sim">实时仿真</div>
+        <div class="vbtn" data-view="fig">四图实时</div>
+      </div>
+      <div class="tabs" id="tabs">
+        <div class="tab" data-ctrl="Boids">BOIDS</div>
+        <div class="tab" data-ctrl="RL">RL</div>
+        <div class="tab" data-ctrl="Res">RES</div>
+        <div class="tab on" data-ctrl="AdaRes">ADARES</div>
+      </div>
+      <div class="runpill"><i class="dot" id="runDot"></i><span id="runTxt">已暂停</span></div>
+    </div>
+  </header>
+
+  <main class="main" id="viewSim">
+    <!-- ========== 左：参数 ========== -->
+    <aside class="col">
+      <div class="panel" style="flex:0 0 162px">
+        <div class="panel-h"><div class="tt"><i></i>场景与初始条件</div><div class="ht">TADGAME-2D</div></div>
+        <div class="scroll" id="p1"></div>
+      </div>
+      <div class="panel" style="flex:1 1 246px">
+        <div class="panel-h"><div class="tt"><i></i>Boids 集群与攻击者</div><div class="ht">BASELINE</div></div>
+        <div class="scroll" id="p2"></div>
+      </div>
+      <div class="panel" style="flex:0 0 252px">
+        <div class="panel-h"><div class="tt"><i></i>控制器与残差适配</div><div class="ht" id="ctrlTag">AdaRes</div></div>
+        <div class="scroll" id="p3"></div>
+        <div class="btns">
+          <div class="btn primary" id="btnRun">▶ 开始仿真</div>
+          <div class="btn" id="btnStep">⏭ 单步</div>
+          <div class="btn" id="btnReset">⟲ 重置回合</div>
+          <div class="btn ghost" id="btnDefault">↺ 默认参数</div>
+          <div class="btn" id="btnBatch" style="grid-column:1/3">⚡ 批量评估 50 回合（当前参数）</div>
+        </div>
+        <div class="note">环境复现自 ARBoids（RA-L 2026）2D 训练环境；仓库未附 .pth 权重，RL 分支为启发式代理。</div>
+      </div>
+    </aside>
+
+    <!-- ========== 中：主视图 ========== -->
+    <section class="col center">
+      <div class="panel">
+        <div class="panel-h">
+          <div class="tt"><i></i>多 USV 目标防御 · 实时态势</div>
+          <div class="ht">视野 ±<em id="scaleTxt">75</em> m · 决策周期 <em>0.20</em> s · 子步 <em>0.05</em> s</div>
+        </div>
+        <div class="cwrap">
+          <canvas id="mainCv"></canvas>
+          <div class="hud" id="hud"></div>
+          <div class="legend">
+            <span><i style="background:#37c9ff"></i>防御 USV</span>
+            <span><i style="background:#ff5468"></i>攻击 USV</span>
+            <span><i style="background:#26e0a6"></i>目标区</span>
+          </div>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="panel">
+          <div class="panel-h"><div class="tt"><i></i>拦截几何与覆盖扇区</div><div class="ht">POLAR</div></div>
+          <div class="body"><div class="cwrap"><canvas id="radarCv"></canvas></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><div class="tt"><i></i>距离与回合收益</div><div class="ht">0 → <em id="chartT">80</em> s</div></div>
+          <div class="body"><div class="cwrap"><canvas id="chartCv"></canvas></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 右：态势 ========== -->
+    <aside class="col">
+      <div class="panel" style="flex:0 0 150px">
+        <div class="panel-h"><div class="tt"><i></i>全局态势俯瞰</div><div class="ht">TOP VIEW</div></div>
+        <div class="body"><div class="cwrap"><canvas id="mapCv"></canvas></div></div>
+      </div>
+      <div class="panel" style="flex:0 0 208px">
+        <div class="panel-h"><div class="tt"><i></i>拦截效能</div><div class="ht">LIVE</div></div>
+        <div class="body">
+          <div class="gauge-row">
+            <div class="gwrap"><canvas id="gaugeCv"></canvas>
+              <div class="gcenter"><b id="effVal">0</b><span>效能指数</span></div>
+            </div>
+            <div class="gstats" id="gstats"></div>
+          </div>
+          <div class="bars" id="bars"></div>
+        </div>
+      </div>
+      <div class="panel grow">
+        <div class="panel-h"><div class="tt"><i></i>状态与批量评估</div><div class="ht" id="batchTag">待评估</div></div>
+        <div class="erows" id="evalRows"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ========== 视图二：实时图示（静水 / 洋流 四联图） ========== -->
+  <main class="figview" id="viewFig" hidden>
+    <div class="panel wide" style="padding:0">
+      <div class="panel-h">
+        <div class="tt"><i></i>回合进度 · 拖动查看任意时刻</div>
+        <div class="ht" id="progTag">实时</div>
+      </div>
+      <div class="progrow">
+        <div class="progbtn on" id="progLive">● 实时</div>
+        <div class="pbar">
+          <input type="range" id="progRange" min="0" max="80" step="0.1" value="0">
+          <div class="pticks" id="progTicks"></div>
+        </div>
+        <div class="progval"><b id="progVal">0.0</b> / <span id="progMax">80</span> s</div>
+      </div>
+    </div>
+    <aside class="col">
+      <div class="panel" style="flex:0 0 auto">
+        <div class="panel-h"><div class="tt"><i></i>双场景实时仿真</div><div class="ht">SCENARIO</div></div>
+        <div class="fbody">
+          <div class="fgrp">
+            <h4><b>A</b> 静水场景 · 无流场扰动</h4>
+            <p>攻击艇自目标正南 <span>60 m</span> 处北上，3 艘防御艇在目标区周围 8 m 展开并前出拦截；
+               拦截阈值 <span>5 m</span>，目标区 <span>30×30 m</span>。</p>
+          </div>
+          <div class="fgrp">
+            <h4><b>B</b> 洋流场景 · 均匀流场</h4>
+            <p>同一初始态势叠加指向右下的均匀洋流（约 <span>0.2 m/s</span>），
+               并保留水动力扰动噪声，用于对比流场对合围的影响。</p>
+          </div>
+          <div class="fgrp">
+            <h4><b>L</b> 图例</h4>
+            <div class="flg">
+              <span><i style="background:#4d9fd6"></i><em>防御艇 1</em></span>
+              <span><i style="background:#22c39a"></i><em>防御艇 2</em></span>
+              <span><i style="background:#e3ae3a"></i><em>防御艇 3</em></span>
+              <span><i style="background:#ff5468"></i><em>攻击艇</em></span>
+              <span><i style="background:#dc5a40"></i><em>目标区域</em></span>
+              <span><i style="background:#22c39a"></i><em>合围点</em></span>
+              <span><i style="background:#becddc"></i><em>拦截阈值</em></span>
+              <span><i style="background:#96b4cd"></i><em>洋流方向</em></span>
+            </div>
+          </div>
+          <div class="fgrp">
+            <h4><b>R</b> 实时联动</h4>
+            <p>四张图均由下方同一套参数驱动，随左侧滑块与控制器页签即时变化；
+               使用与实时仿真相同的动力学、Boids 基策略与残差控制器。</p>
+          </div>
+          <div class="fgrp" style="flex-direction:row;gap:6px">
+            <div class="btn primary" id="figRun" style="flex:1;text-align:center">▶ 开始</div>
+            <div class="btn" id="figReset" style="flex:1;text-align:center">⟲ 重置</div>
+          </div>
+          <div class="btn" id="toSim" style="text-align:center">◀ 返回实时仿真</div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="figgrid">
+      <div class="panel figcard">
+        <div class="panel-h"><div class="tt"><i></i>(a) 静水场景 · 协同拦截</div><div class="ht" id="scHeadA">t 0.0 s</div></div>
+        <div class="cwrap"><canvas id="scTrackA"></canvas></div>
+      </div>
+      <div class="panel figcard">
+        <div class="panel-h"><div class="tt"><i></i>(b) 静水场景 · 艇间距离</div><div class="ht" id="scHeadB">t 0.0 s</div></div>
+        <div class="cwrap"><canvas id="scDistA"></canvas></div>
+      </div>
+      <div class="panel figcard">
+        <div class="panel-h"><div class="tt"><i></i>(c) 洋流场景 · 协同拦截</div><div class="ht" id="scHeadC">t 0.0 s</div></div>
+        <div class="cwrap"><canvas id="scTrackC"></canvas></div>
+      </div>
+      <div class="panel figcard">
+        <div class="panel-h"><div class="tt"><i></i>(d) 洋流场景 · 艇间距离</div><div class="ht" id="scHeadD">t 0.0 s</div></div>
+        <div class="cwrap"><canvas id="scDistC"></canvas></div>
+      </div>
+    </div>
+
+    <aside class="col">
+      <div class="panel" style="flex:0 0 auto">
+        <div class="panel-h"><div class="tt"><i></i>本回合实时读数</div><div class="ht" id="scTag">LIVE</div></div>
+        <div class="fbody" style="padding:6px 8px 8px">
+          <table class="rt">
+            <thead><tr><th>场景</th><th>用时</th><th>最近距离</th><th>判定</th></tr></thead>
+            <tbody>
+              <tr><td><b>静水</b></td><td id="scT1">0.0 s</td><td id="scD1">—</td><td id="scS1">进行中</td></tr>
+              <tr><td><b>洋流</b></td><td id="scT2">0.0 s</td><td id="scD2">—</td><td id="scS2">进行中</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel grow">
+        <div class="panel-h"><div class="tt"><i></i>对照要点</div><div class="ht">READING</div></div>
+        <div class="fbody">
+          <ul class="klist">
+            <li>(a)(c) 看航迹：绿圈标出<b>全程最近接近点</b>，即合围发生的位置。</li>
+            <li>(b)(d) 看收敛：三条曲线任一跌破灰虚线 <b>5 m</b> 即达成拦截。</li>
+            <li>静水场景航迹更紧凑；洋流场景整条航迹被整体推向<b>右下方</b>。</li>
+            <li>把左上「控制器」切到 <b>AdaRes / Res / RL</b>，可对比同一场景下三条曲线的收敛速度。</li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <div class="panel wide">
+      <div class="panel-h"><div class="tt"><i></i>双场景运行记录</div><div class="ht">日志 · 当前参数</div></div>
+      <div style="padding:6px 8px 8px">
+        <table class="rt">
+          <thead><tr><th>编号</th><th>场景</th><th>水域条件</th><th>初始态势</th><th>已用时间</th><th>最小接近距离</th><th>判定</th></tr></thead>
+          <tbody>
+            <tr><td><b>RUN-01</b></td><td>静水</td><td>无流场</td><td>攻击艇正南 60 m 北上</td><td id="rtT1">0.0 s</td><td id="rtD1">—</td><td id="rtS1"><span class="st warn">进行中</span></td></tr>
+            <tr><td><b>RUN-02</b></td><td>洋流</td><td>均匀流 0.2 m/s（右下）</td><td>同上 + 流场与水动力噪声</td><td id="rtT2">0.0 s</td><td id="rtD2">—</td><td id="rtS2"><span class="st warn">进行中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* =========================================================
+   ARBoids · 2D 目标防御环境（浏览器复现）
+   对应 train/envs/TADgame.py + train/envs/modules.py
+   ========================================================= */
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const fmt=(v,d=1)=>(isFinite(v)?v.toFixed(d):'--');
+
+/* ---------------- 参数 ---------------- */
+const DEF={
+  defenderNum:3, targetR:15, sensingR:60, defendR:5, collisionR:5, totalT:80,
+  neighborR:15, kAtt:0.5, kSep:10, kAli:0.1, kCoh:0.1, sepGap:3.5,
+  agility:2.0, kRep:3000, repR:50, curStd:0.2,
+  residualGain:0.35, alphaMin:0.15, alphaMax:0.55, adapterSharp:3.0,
+  controller:'AdaRes', speedMul:1
+};
+const P=Object.assign({},DEF);
+const ACTION_T=0.2, SUB_DT=0.05, N_SUB=4;
+
+/* ---------------- 动力学常量（WAM-V 16，含附加质量近似） ----------------
+   m = m_RB + X_udot = 400 + 20；Izz = Izz + |N_rdot| = 450 + 980 */
+const DYN={m:420,Izz:1430,Xu:100,Xuu:150,Yv:100,Yvv:150,Nr:980,Nrr:950,halfW:1.25};
+
+class Boat{
+  constructor(ag){
+    this.ag=ag; this.maxT=1000*ag; this.minT=-500*ag;
+    this.x=0;this.y=0;this.th=0;this.u=0;this.v=0;this.r=0;
+    this.vx=0;this.vy=0;this.tL=0;this.tR=0;this.alpha=0;this.trail=[];this.slot=0;
+  }
+  get speed(){return Math.hypot(this.vx,this.vy);}
+}
+
+/* ---------------- 状态 ---------------- */
+let S={t:0,done:0,doneTxt:'待开始',reward:0,episodes:0,
+  wins:0,attWins:0,cols:0,timeouts:0,interceptTimes:[],minDists:[],
+  defenders:[],attacker:null,hist:[],distHist:[],boidsThrust:[],minDefAtt:Infinity,
+  running:false,batch:false,batchRes:null,flow:{x:0,y:0},noiseScale:1,quiet:false};
+
+/* ---------------- 初始化解算 ---------------- */
+function resetEpisode(){
+  S.t=0;S.done=0;S.doneTxt='进行中';S.reward=0;S.hist=[];S.distHist=[];S.minDefAtt=Infinity;
+  const n=Math.max(1,Math.round(P.defenderNum));
+  S.attacker=new Boat(P.agility);
+  const r0=rnd(P.sensingR,P.sensingR+5), th0=rnd(0,2*Math.PI);
+  const att=S.attacker;
+  att.x=r0*Math.cos(th0); att.y=r0*Math.sin(th0); att.th=wrapA(-th0);
+  const baseTh=rnd(-Math.PI,Math.PI);
+  S.defenders=[];
+  for(let i=0;i<n;i++){
+    const b=new Boat(1.0);
+    const rad=rnd(7,8), th=baseTh+2*Math.PI/n*i;
+    b.x=rad*Math.cos(th); b.y=rad*Math.sin(th);
+    b.th=wrapA(baseTh+rnd(-Math.PI/3,Math.PI/3));
+    S.defenders.push(b);
+  }
+  assignSlots();
+  computeBoids();
+  S.attacker.alpha=0;
+  updateMetrics();
+  if(!S.quiet){
+    if(!S.batch) buildBars();
+    syncStats();
+    resetScenes();
+  }
+}
+
+/* ---------------- 力 → 推力（原实现 force_to_thrust） ---------------- */
+function forceToThrust(fx,fy,phi,boat){
+  const n=Math.hypot(fx,fy);
+  if(n<1e-9) return [0,0];
+  fx/=n; fy/=n;
+  const c=Math.cos(phi), s=Math.sin(phi);
+  const acc=c*fx+s*fy;                 // 机体 x 分量
+  const ang=Math.atan2(-s*fx+c*fy,acc); // 机体 y 分量夹角
+  const l=(acc+0.75*ang)*boat.maxT;
+  const r=(acc-0.75*ang)*boat.maxT;
+  return [clamp(l,boat.minT,boat.maxT),clamp(r,boat.minT,boat.maxT)];
+}
+
+/* ---------------- Boids 基策略（原实现 _Boid_navi_step） ---------------- */
+function computeBoids(){
+  const ds=S.defenders, n=ds.length;
+  S.boidsThrust=new Array(n);
+  for(let i=0;i<n;i++){
+    const b=ds[i];
+    let sx=0,sy=0,ax=0,ay=0,cx=0,cy=0;
+    for(let j=0;j<n;j++){
+      if(j===i) continue;
+      const o=ds[j];
+      const dx=b.x-o.x, dy=b.y-o.y, dd=Math.hypot(dx,dy);
+      if(dd<P.neighborR){
+        const dist=Math.max(dd-P.sepGap,0.01);
+        sx+=dx/(dist*dist); sy+=dy/(dist*dist);
+      }
+      ax+=o.vx/n; ay+=o.vy/n;            // 与源码一致：对全体取均值
+      cx+=(o.x-b.x)/n; cy+=(o.y-b.y)/n;  // 群体中心
+    }
+    const attX=S.attacker.x-b.x, attY=S.attacker.y-b.y;
+    const fx=P.kAtt*attX+P.kSep*sx+P.kAli*ax+P.kCoh*cx;
+    const fy=P.kAtt*attY+P.kSep*sy+P.kAli*ay+P.kCoh*cy;
+    S.boidsThrust[i]=forceToThrust(fx,fy,b.th,b);
+  }
+}
+
+/* ---------------- 残差策略（无可训练权重时的确定性代理） ----------------
+   注：仓库未附带 .pth 检查点，此处用「预测拦截阵位 + 速度/航向 PD」实现对
+   SAC 残差策略的作用做等效替代（含阵位分配与邻艇避碰），用于调参对比，
+   不代表训练得到的网络输出。 */
+/* 拦截阵位：绕攻击者均匀分布，且按初始横向投影固定分配，避免航线交叉 */
+function assignSlots(){
+  const att=S.attacker, an=Math.hypot(att.x,att.y)||1e-6;
+  const px=-att.y/an, py=att.x/an;
+  const order=S.defenders.map((b,i)=>[b.x*px+b.y*py,i]).sort((a,b)=>a[0]-b[0]);
+  order.forEach(([,i],k)=>{S.defenders[i].slot=k;});
+}
+
+function rlThrust(b,idx){
+  const ds=S.defenders, n=ds.length, att=S.attacker;
+  const an=Math.hypot(att.x,att.y)||1e-6;
+  const nx=att.x/an, ny=att.y/an;        // 目标 → 攻击者
+  // 包围半径：随攻击者逼近而收紧
+  const Rl=clamp(0.30*an-2.2,2.6,16);
+  const baseAng=Math.atan2(ny,nx);
+  const a=baseAng+((b.slot||0)-(n-1)/2)*(2*Math.PI/Math.max(n,1));
+  let tx=att.x+Math.cos(a)*Rl, ty=att.y+Math.sin(a)*Rl;
+  // 邻艇避碰：期望点外推 + 减速
+  let vscale=1;
+  for(const o of ds){
+    if(o===b) continue;
+    const ox=b.x-o.x, oy=b.y-o.y, od=Math.hypot(ox,oy)||1e-6;
+    const safe=0.9*P.collisionR;
+    if(od<safe){
+      const w=(safe-od)/safe;
+      tx+=ox/od*w*12; ty+=oy/od*w*12;
+      vscale-=0.55*w;
+    }
+  }
+  vscale=clamp(vscale,0.3,1);
+  const head=Math.atan2(ty-b.y,tx-b.x);
+  const e=wrapA(head-b.th);
+  const u=b.u;
+  const dp=Math.hypot(tx-b.x,ty-b.y);
+  const vDes=clamp(0.75*dp,0.25,2.4)*vscale;
+  const T=DYN.m*1.5*(vDes-u)+DYN.Xu*u+DYN.Xuu*u*Math.abs(u);
+  const rDes=clamp(1.9*e,-0.9,0.9);
+  const M=DYN.Izz*2.3*(rDes-b.r)+DYN.Nr*b.r+DYN.Nrr*b.r*Math.abs(b.r);
+  const tL=T/2+M/2.5, tR=T/2-M/2.5;
+  return [clamp(tL,b.minT,b.maxT),clamp(tR,b.minT,b.maxT)];
+}
+
+/* ---------------- 自适应适配器（对应 ActorAdap 的 α∈[0,1]） ---------------- */
+function adapterAlpha(b){
+  const d=Math.hypot(S.attacker.x-b.x,S.attacker.y-b.y)/Math.max(P.sensingR,1);
+  const bearing=Math.atan2(S.attacker.y-b.y,S.attacker.x-b.x);
+  const e=Math.abs(wrapA(bearing-b.th))/Math.PI;
+  const z=P.adapterSharp*(0.55-1.1*d)+1.2*(0.5-e)+0.4*(b.speed>0.6?1:0);
+  const sig=1/(1+Math.exp(-z));
+  return clamp(P.alphaMin+(P.alphaMax-P.alphaMin)*sig,0,1);
+}
+
+function controllerCommands(){
+  computeBoids();
+  const out=[];
+  for(let i=0;i<S.defenders.length;i++){
+    const b=S.defenders[i], bo=S.boidsThrust[i];
+    let cmd;
+    if(P.controller==='Boids'){ b.alpha=0; cmd=bo; }
+    else{
+      const rl=rlThrust(b,i);
+      // 残差 = 期望指令与 Boids 基线之差，β/α 控制修正强度
+      const mix=(w)=>[
+        clamp(bo[0]+w*(rl[0]-bo[0]),b.minT,b.maxT),
+        clamp(bo[1]+w*(rl[1]-bo[1]),b.minT,b.maxT)
+      ];
+      if(P.controller==='RL'){ b.alpha=1; cmd=rl; }
+      else if(P.controller==='Res'){ b.alpha=0; cmd=mix(clamp(P.residualGain,0,1.5)); }
+      else{ const a=adapterAlpha(b); b.alpha=a; cmd=mix(a); }
+    }
+    out.push(cmd);
+  }
+  return out;
+}
+
+/* ---------------- 攻击者 APF（原实现 _APF_navi_step） ---------------- */
+function apfThrust(){
+  const att=S.attacker;
+  let gx=-att.x, gy=-att.y;
+  const gd=Math.hypot(gx,gy)||1e-6;
+  let fx=0.1*gx, fy=0.1*gy;
+  gx/=gd; gy/=gd;
+  let infl=P.repR;
+  for(const b of S.defenders){
+    const dvx=att.x-b.x, dvy=att.y-b.y;
+    const dist=Math.max(Math.hypot(dvx,dvy)-8.0,0.1); // 障碍半径 Obs_R=8
+    if(dist<infl){
+      const ox=dvx/(Math.hypot(dvx,dvy)||1e-6), oy=dvy/(Math.hypot(dvx,dvy)||1e-6);
+      const mag=P.kRep*(1/dist-1/infl)/(dist*dist);
+      fx+=mag*ox; fy+=mag*oy;
+      infl=dist;
+    }
+  }
+  const anz=(S.noiseScale===undefined?1:S.noiseScale);
+  fx+=gauss()*0.3*anz; fy+=gauss()*0.3*anz;
+  return forceToThrust(fx,fy,att.th,att);
+}
+
+/* ---------------- 单步积分（0.05 s） ---------------- */
+function substep(b,tL,tR,cur){
+  b.tL=tL; b.tR=tR;
+  const c=Math.cos(b.th), s=Math.sin(b.th);
+  let u=b.vx*c+b.vy*s, v=-b.vx*s+b.vy*c, r=b.r;
+  const T=tL+tR, M=(tL-tR)*DYN.halfW;
+  const udot=(T-DYN.Xu*u-DYN.Xuu*u*Math.abs(u))/DYN.m+v*r;
+  const vdot=(-DYN.Yv*v-DYN.Yvv*v*Math.abs(v))/DYN.m-u*r;
+  const rdot=(M-DYN.Nr*r-DYN.Nrr*r*Math.abs(r))/DYN.Izz;
+  u+=udot*SUB_DT; v+=vdot*SUB_DT; r+=rdot*SUB_DT;
+  b.vx=u*c-v*s+(cur?cur.x:0);
+  b.vy=u*s+v*c+(cur?cur.y:0);
+  b.x+=b.vx*SUB_DT; b.y+=b.vy*SUB_DT;
+  b.th=wrapA(b.th+r*SUB_DT); b.r=r; b.u=u;
+}
+
+/* ---------------- 奖励（原实现 _get_rewards，防守方） ---------------- */
+function stepReward(done){
+  const ds=S.defenders, att=S.attacker;
+  const dists=ds.map(b=>Math.hypot(att.x-b.x,att.y-b.y));
+  let rs=new Array(ds.length).fill(0);
+  if(done===0){
+    const an=Math.hypot(att.x,att.y)||1e-6;
+    const tx=att.x/an, ty=att.y/an;
+    let mx=0,my=0;
+    ds.forEach((b,i)=>{
+      mx+=(att.x-b.x)/Math.max(dists[i],1e-6);
+      my+=(att.y-b.y)/Math.max(dists[i],1e-6);
+    });
+    const mn=Math.hypot(mx,my);
+    const mnc=Math.max(mn,1e-6);
+    for(let i=0;i<ds.length;i++) rs[i]+=2.0*(0.5*(tx*mx+ty*my)/mnc - mnc/ds.length);
+  }else if(done===1){
+    rs=rs.map(()=>-100);
+  }else if(done===2){
+    for(let i=0;i<ds.length;i++){
+      let cnt=0;
+      for(let j=0;j<ds.length;j++){
+        if(i===j) continue;
+        if(Math.hypot(ds[i].x-ds[j].x,ds[i].y-ds[j].y)<P.collisionR) cnt++;
+      }
+      rs[i]-=100*cnt;
+    }
+  }else{
+    for(let i=0;i<ds.length;i++){
+      rs[i]+=50*(dists[i]<3*P.defendR?1:0)+50*(dists[i]<P.defendR?1:0);
+    }
+  }
+  return rs.reduce((a,b)=>a+b,0)/ds.length;
+}
+
+/* ---------------- 一次决策步（0.2 s） ---------------- */
+function envStep(){
+  if(S.done) return;
+  const cmds=controllerCommands();
+  const fl=S.flow||{x:0,y:0}, ns=(S.noiseScale===undefined?1:S.noiseScale)*P.curStd;
+  const attCur={x:gauss()*ns+fl.x,y:gauss()*ns+fl.y};
+  const dcur=S.defenders.map(()=>({x:gauss()*ns+fl.x,y:gauss()*ns+fl.y}));
+  const attCmd=apfThrust();
+  for(let k=0;k<N_SUB;k++){
+    substep(S.attacker,attCmd[0],attCmd[1],attCur);
+    for(let i=0;i<S.defenders.length;i++) substep(S.defenders[i],cmds[i][0],cmds[i][1],dcur[i]);
+  }
+  S.t+=ACTION_T;
+  // 轨迹
+  const att=S.attacker;
+  att.trail.push([att.x,att.y]); if(att.trail.length>420)att.trail.shift();
+  S.defenders.forEach(b=>{b.trail.push([b.x,b.y]);if(b.trail.length>420)b.trail.shift();});
+  // 判定
+  const dT=Math.hypot(att.x,att.y);
+  const dDefT=S.defenders.map(b=>Math.hypot(b.x,b.y));
+  const dAtt=S.defenders.map(b=>Math.hypot(b.x-att.x,b.y-att.y));
+  S.minDefAtt=Math.min(S.minDefAtt,...dAtt);
+  let done=0;
+  if(dT<P.targetR || S.defenders.every((b,i)=>dT<dDefT[i])) done=1;
+  else{
+    let col=false;
+    for(let i=0;i<S.defenders.length&&!col;i++)
+      for(let j=i+1;j<S.defenders.length;j++)
+        if(Math.hypot(S.defenders[i].x-S.defenders[j].x,S.defenders[i].y-S.defenders[j].y)<P.collisionR){col=true;break;}
+    if(col) done=2;
+    else if(dAtt.some(d=>d<P.defendR)) done=3;
+    else if(S.t>P.totalT-1e-6) done=4;
+  }
+  S.reward+=stepReward(done);
+  S.hist.push({t:S.t,dAtt:Math.min(...dAtt),dT,r:S.reward});
+  S.distHist.push([S.t,...dAtt]);
+  if(S.hist.length>1400) S.hist.shift();
+  if(S.distHist.length>1400) S.distHist.shift();
+  if(done){
+    S.done=done;
+    S.doneTxt=done===1?'攻击者突破':done===2?'防御方碰撞':done===3?'拦截成功':'回合超时';
+    S.episodes++;
+    if(done===1)S.attWins++; else if(done===2)S.cols++;
+    else if(done===3){S.wins++;S.interceptTimes.push(S.t);}
+    else S.timeouts++;
+    S.minDists.push(S.minDefAtt);
+    if(!S.quiet) syncStats();
+  }
+  updateMetrics();
+}
+
+/* ---------------- 指标缓存 ---------------- */
+const M={eff:0,dT:P.sensingR,minAtt:P.sensingR,meanSpeed:0,conn:0,meanAlpha:0};
+
+function updateMetrics(){
+  if(S.quiet) return;
+  const att=S.attacker, ds=S.defenders;
+  const dT=Math.hypot(att.x,att.y);
+  const dAtt=ds.map(b=>Math.hypot(b.x-att.x,b.y-att.y));
+  const minAtt=Math.min(...dAtt);
+  const meanSpeed=ds.reduce((a,b)=>a+b.speed,0)/Math.max(1,ds.length);
+  let near=0,tot=0;
+  for(let i=0;i<ds.length;i++)for(let j=i+1;j<ds.length;j++){
+    tot++; if(Math.hypot(ds[i].x-ds[j].x,ds[i].y-ds[j].y)<P.neighborR) near++;
+  }
+  M.conn=tot?near/tot:1;
+  M.meanAlpha=ds.reduce((a,b)=>a+b.alpha,0)/Math.max(1,ds.length);
+  M.dT=dT; M.minAtt=minAtt; M.meanSpeed=meanSpeed;
+  const far=clamp(dT/Math.max(P.sensingR,1),0,1);          // 攻击者距目标（越远越好）
+  const near1=clamp(1-minAtt/Math.max(P.sensingR,1),0,1);  // 防御方贴身程度（越近越好）
+  M.eff=Math.round(100*clamp(0.55*far+0.45*near1,0,1));
+}
+
+/* ---------------- 世界坐标 → 画布 ---------------- */
+function fit(cv){
+  const rect=cv.getBoundingClientRect();
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=Math.max(1,Math.round(rect.width*dpr)), h=Math.max(1,Math.round(rect.height*dpr));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  const ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w:rect.width,h:rect.height};
+}
+const HULL=[[3.8,0],[1.8,1.8],[-1.8,1.8],[-1.8,-1.8],[1.8,-1.8]];
+
+function drawBoat(ctx,b,X,Y,sc,color,glow){
+  // 尾迹
+  const pts=b.trail;
+  if(pts.length>1){
+    ctx.save();ctx.lineWidth=1.1;ctx.strokeStyle=color;ctx.globalAlpha=.3;
+    ctx.shadowBlur=6;ctx.shadowColor=color;
+    ctx.beginPath();
+    for(let i=0;i<pts.length;i++){
+      const px=X(pts[i][0]),py=Y(pts[i][1]);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.stroke();ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(X(b.x),Y(b.y));ctx.rotate(-b.th);ctx.scale(sc,sc);
+  const lw=1.4/Math.max(sc,1e-6);
+  // 拦截判定半径
+  ctx.beginPath();ctx.arc(0,0,P.defendR,0,2*Math.PI);
+  ctx.strokeStyle=color;ctx.globalAlpha=.16;ctx.lineWidth=lw;ctx.stroke();ctx.globalAlpha=1;
+  // 螺旋桨尾流
+  const t=clamp((b.tL+b.tR)/2000,-1,1);
+  ctx.beginPath();ctx.moveTo(-2.4,0.9);ctx.lineTo(-(2.4+5.5*Math.abs(t)),0.9+t*0.2);
+  ctx.moveTo(-2.4,-0.9);ctx.lineTo(-(2.4+5.5*Math.abs(t)),-0.9+t*0.2);
+  ctx.strokeStyle=color;ctx.globalAlpha=.55;ctx.lineWidth=lw;ctx.stroke();ctx.globalAlpha=1;
+  // 船体
+  ctx.beginPath();
+  HULL.forEach((p,i)=>{ i?ctx.lineTo(p[0],-p[1]):ctx.moveTo(p[0],-p[1]); });
+  ctx.closePath();
+  ctx.fillStyle=glow?'rgba(255,84,104,.28)':'rgba(24,110,180,.35)';
+  ctx.fill();
+  ctx.lineWidth=lw*1.15;ctx.strokeStyle=color;
+  ctx.shadowBlur=glow?16:9;ctx.shadowColor=color;ctx.stroke();
+  // 中心线
+  ctx.beginPath();ctx.moveTo(-1.4,0);ctx.lineTo(5.2,0);
+  ctx.lineWidth=lw*0.8;ctx.stroke();ctx.shadowBlur=0;
+  ctx.restore();
+}
+
+/* ---------------- 主态势 ---------------- */
+function drawMain(){
+  const cv=document.getElementById('mainCv');
+  const {ctx,w,h}=fit(cv);
+  ctx.clearRect(0,0,w,h);
+  const R=P.sensingR+15;
+  const sc=Math.min(w,h)/(1.95*R);
+  const cx=w/2, cy=h/2;
+  const X=x=>cx+x*sc, Y=y=>cy-y*sc;
+
+  // 背景
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.72);
+  g.addColorStop(0,'#072243'); g.addColorStop(.55,'#051529'); g.addColorStop(1,'#030a14');
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+
+  // 网格
+  ctx.save();ctx.strokeStyle='rgba(56,140,220,.13)';ctx.lineWidth=1;
+  for(let x=-Math.ceil(R/10)*10;x<=R;x+=10){
+    ctx.beginPath();ctx.moveTo(X(x),0);ctx.lineTo(X(x),h);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,Y(x));ctx.lineTo(w,Y(x));ctx.stroke();
+  }
+  ctx.restore();
+
+  // 外围雷达环与辐条（填充画布留白）
+  ctx.save();
+  const far=Math.hypot(w,h)/2;
+  [1.4,1.85,2.4,3.1].forEach(k=>{
+    const rr=k*R*sc;
+    if(rr<far*1.2){
+      ctx.beginPath();ctx.arc(cx,cy,rr,0,2*Math.PI);
+      ctx.strokeStyle='rgba(52,132,212,.14)';ctx.lineWidth=1;ctx.stroke();
+    }
+  });
+  for(let a=0;a<12;a++){
+    const ang=a*Math.PI/6;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(ang)*P.sensingR*sc,cy+Math.sin(ang)*P.sensingR*sc);
+    ctx.lineTo(cx+Math.cos(ang)*far*1.4,cy+Math.sin(ang)*far*1.4);
+    ctx.strokeStyle='rgba(52,132,212,.07)';ctx.lineWidth=1;ctx.stroke();
+  }
+  ctx.restore();
+
+  // 坐标刻度
+  ctx.save();ctx.fillStyle='rgba(112,168,208,.5)';ctx.font='9px system-ui';
+  for(let x=-Math.floor(R/20)*20;x<=R;x+=20){
+    const px=X(x);
+    if(px>10&&px<w-96) ctx.fillText(String(x),px-6,h-5);
+  }
+  for(let y=-Math.floor(R/20)*20;y<=R;y+=20){
+    const py=Y(y);
+    if(py>16&&py<h-12) ctx.fillText(String(y),4,py+3);
+  }
+  ctx.restore();
+
+  // 指北针
+  ctx.save();ctx.translate(w-26,28);
+  ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(5,7);ctx.lineTo(0,3.5);ctx.lineTo(-5,7);ctx.closePath();
+  ctx.fillStyle='rgba(90,200,255,.75)';ctx.fill();
+  ctx.fillStyle='rgba(150,215,255,.8)';ctx.font='9px system-ui';ctx.textAlign='center';
+  ctx.fillText('N',0,-13);ctx.textAlign='left';ctx.restore();
+
+  // 感知半径
+  ctx.save();ctx.setLineDash([5,5]);ctx.strokeStyle='rgba(80,180,255,.35)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(cx,cy,P.sensingR*sc,0,2*Math.PI);ctx.stroke();
+  ctx.setLineDash([]);ctx.fillStyle='rgba(110,180,230,.5)';ctx.font='10px system-ui';
+  ctx.fillText('SENSING R = '+P.sensingR+' m',cx+P.sensingR*sc*0.72,cy-P.sensingR*sc*0.72);
+  ctx.restore();
+
+  // 目标区
+  const tg=ctx.createRadialGradient(cx,cy,0,cx,cy,P.targetR*sc);
+  tg.addColorStop(0,'rgba(38,224,166,.42)');tg.addColorStop(.7,'rgba(20,150,120,.18)');tg.addColorStop(1,'rgba(15,90,80,0)');
+  ctx.fillStyle=tg;ctx.beginPath();ctx.arc(cx,cy,P.targetR*sc,0,2*Math.PI);ctx.fill();
+  ctx.save();ctx.strokeStyle='rgba(60,255,200,.85)';ctx.lineWidth=1.5;ctx.shadowBlur=12;ctx.shadowColor='#26e0a6';
+  ctx.beginPath();ctx.arc(cx,cy,P.targetR*sc,0,2*Math.PI);ctx.stroke();ctx.restore();
+  const pulse=(performance.now()%1800)/1800;
+  ctx.beginPath();ctx.arc(cx,cy,(P.targetR+pulse*6)*sc,0,2*Math.PI);
+  ctx.strokeStyle='rgba(60,255,200,'+(0.35*(1-pulse))+')';ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle='rgba(150,255,225,.85)';ctx.font='10px system-ui';ctx.textAlign='center';
+  ctx.fillText('TARGET',cx,cy-P.targetR*sc*.35);
+  ctx.fillText('R='+P.targetR+'m',cx,cy-P.targetR*sc*.35+12);
+  ctx.textAlign='left';
+
+  const att=S.attacker, ds=S.defenders;
+
+  // 攻击者威胁轴
+  if(att){
+    ctx.save();ctx.setLineDash([4,6]);ctx.strokeStyle='rgba(255,84,104,.4)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(X(att.x),Y(att.y));ctx.lineTo(cx,cy);ctx.stroke();ctx.restore();
+    // 邻接联动
+    ctx.save();ctx.strokeStyle='rgba(60,175,255,.18)';ctx.lineWidth=1;
+    for(let i=0;i<ds.length;i++)for(let j=i+1;j<ds.length;j++){
+      if(Math.hypot(ds[i].x-ds[j].x,ds[i].y-ds[j].y)<P.neighborR){
+        ctx.beginPath();ctx.moveTo(X(ds[i].x),Y(ds[i].y));ctx.lineTo(X(ds[j].x),Y(ds[j].y));ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 防御艇
+  ds.forEach(b=>drawBoat(ctx,b,X,Y,sc,'#37c9ff',false));
+  // 攻击艇
+  if(att){
+    drawBoat(ctx,att,X,Y,sc,'#ff5468',true);
+    const p2=(performance.now()%1400)/1400;
+    ctx.beginPath();ctx.arc(X(att.x),Y(att.y),(5+p2*16)*1,0,2*Math.PI);
+    ctx.strokeStyle='rgba(255,84,104,'+(0.5*(1-p2))+')';ctx.lineWidth=1.2;ctx.stroke();
+  }
+
+  // 比例尺
+  ctx.save();ctx.strokeStyle='rgba(140,200,240,.7)';ctx.lineWidth=1.2;
+  const sx=w-16-10*sc, sy=h-14;
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+10*sc,sy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(sx,sy-4);ctx.lineTo(sx,sy+4);ctx.moveTo(sx+10*sc,sy-4);ctx.lineTo(sx+10*sc,sy+4);ctx.stroke();
+  ctx.fillStyle='rgba(160,205,235,.8)';ctx.font='9.5px system-ui';ctx.textAlign='center';
+  ctx.fillText('10 m',sx+5*sc,sy-7);ctx.textAlign='left';ctx.restore();
+}
+
+/* ---------------- 极坐标覆盖图 ---------------- */
+function drawRadar(){
+  const {ctx,w,h}=fit(document.getElementById('radarCv'));
+  ctx.clearRect(0,0,w,h);
+  const cx=w/2, cy=h/2, R=Math.min(w,h)*0.42;
+  ctx.fillStyle='rgba(3,12,24,.6)';ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.translate(cx,cy);
+  // 环
+  [0.3,0.55,0.8,1].forEach((k,i)=>{
+    ctx.beginPath();ctx.arc(0,0,R*k,0,2*Math.PI);
+    ctx.strokeStyle='rgba(70,160,235,'+(0.16+i*0.05)+')';ctx.lineWidth=1;ctx.stroke();
+  });
+  // 十字
+  ctx.strokeStyle='rgba(70,160,235,.2)';
+  ctx.beginPath();ctx.moveTo(-R,0);ctx.lineTo(R,0);ctx.moveTo(0,-R);ctx.lineTo(0,R);ctx.stroke();
+  // 覆盖扇区
+  const ds=S.defenders;
+  ds.forEach((b,i)=>{
+    const ang=Math.atan2(b.y,b.x);
+    const grd=ctx.createRadialGradient(0,0,0,0,0,R);
+    grd.addColorStop(0,'rgba(60,200,255,.34)');grd.addColorStop(1,'rgba(60,200,255,0)');
+    ctx.beginPath();ctx.moveTo(0,0);
+    ctx.arc(0,0,R,ang-0.34,ang+0.34);ctx.closePath();
+    ctx.fillStyle=grd;ctx.fill();
+    ctx.strokeStyle='rgba(70,200,255,.35)';ctx.lineWidth=1;ctx.stroke();
+  });
+  // 目标区
+  ctx.beginPath();ctx.arc(0,0,Math.max(6,P.targetR/(P.sensingR+15)*R),0,2*Math.PI);
+  ctx.fillStyle='rgba(38,224,166,.4)';ctx.fill();
+  ctx.strokeStyle='rgba(70,255,205,.9)';ctx.stroke();
+  // 归一化半径
+  const kk=R/(P.sensingR+15);
+  const pn=(performance.now()%2400)/2400;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(pn*2*Math.PI)*R,Math.sin(pn*2*Math.PI)*R);
+  ctx.strokeStyle='rgba(80,230,255,.35)';ctx.lineWidth=1.2;ctx.stroke();
+  // 防御艇
+  ds.forEach((b,i)=>{
+    const x=b.x*kk, y=-b.y*kk;
+    ctx.beginPath();ctx.arc(x,y,4,0,2*Math.PI);
+    ctx.fillStyle='#4fd4ff';ctx.shadowBlur=10;ctx.shadowColor='#37c9ff';ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(150,225,255,.9)';ctx.font='9px system-ui';
+    ctx.fillText('D'+(i+1),x+6,y-4);
+  });
+  // 攻击者
+  if(S.attacker){
+    const x=S.attacker.x*kk, y=-S.attacker.y*kk;
+    ctx.beginPath();ctx.arc(x,y,5,0,2*Math.PI);
+    ctx.fillStyle='#ff5468';ctx.shadowBlur=12;ctx.shadowColor='#ff5468';ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(255,180,190,.95)';ctx.fillText('A',x+7,y-4);
+  }
+  ctx.restore();
+  ctx.fillStyle='rgba(120,175,210,.7)';ctx.font='9.5px system-ui';
+  ctx.fillText('覆盖扇区 ±19.5° / 艇',8,13);
+  ctx.fillText('环: 0.3·0.55·0.8·1.0 × (R_s+15)',8,h-8);
+}
+
+/* ---------------- 曲线 ---------------- */
+function drawChart(){
+  const {ctx,w,h}=fit(document.getElementById('chartCv'));
+  ctx.clearRect(0,0,w,h);
+  const pad={l:30,r:10,t:10,b:16};
+  const iw=w-pad.l-pad.r, ih=h-pad.t-pad.b;
+  ctx.fillStyle='rgba(3,12,24,.55)';ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(60,150,225,.15)';ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=pad.t+ih*i/4;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+iw,y);ctx.stroke();
+  }
+  for(let i=0;i<=5;i++){
+    const x=pad.l+iw*i/5;
+    ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ih);ctx.stroke();
+  }
+  const maxD=Math.max(P.sensingR*1.1,10);
+  const X=t=>pad.l+iw*clamp(t/P.totalT,0,1);
+  const Y=d=>pad.t+ih*(1-clamp(d/maxD,0,1));
+  // 目标区线
+  ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(38,224,166,.55)';
+  ctx.beginPath();ctx.moveTo(pad.l,Y(P.targetR));ctx.lineTo(pad.l+iw,Y(P.targetR));ctx.stroke();ctx.restore();
+
+  const drawSeries=(key,color)=>{
+    if(S.hist.length<2) return;
+    ctx.beginPath();
+    S.hist.forEach((p,i)=>{const x=X(p.t),y=Y(p[key]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+    ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.shadowBlur=7;ctx.shadowColor=color;ctx.stroke();ctx.shadowBlur=0;
+  };
+  drawSeries('dT','#ff5468');
+  drawSeries('dAtt','#37c9ff');
+
+  // 轴标签
+  ctx.fillStyle='rgba(110,160,195,.85)';ctx.font='9px system-ui';
+  ctx.fillText(maxD.toFixed(0)+'m',3,pad.t+8);
+  ctx.fillText('0',3,pad.t+ih);
+  ctx.fillText('0s',pad.l,pad.t+ih+12);
+  ctx.fillText(P.totalT+'s',pad.l+iw-16,pad.t+ih+12);
+  // 图例
+  const lgx=pad.l+6, lgy=pad.t+10;
+  ctx.fillStyle='#ff5468';ctx.fillRect(lgx,lgy-4,7,4);
+  ctx.fillStyle='rgba(150,205,235,.9)';ctx.fillText('攻击者→目标',lgx+11,lgy);
+  ctx.fillStyle='#37c9ff';ctx.fillRect(lgx+86,lgy-4,7,4);
+  ctx.fillStyle='rgba(150,205,235,.9)';ctx.fillText('最近拦截距离',lgx+97,lgy);
+  ctx.fillStyle='#b98bff';ctx.fillRect(lgx+178,lgy-4,7,4);
+  ctx.fillStyle='rgba(150,205,235,.9)';ctx.fillText('收益',lgx+189,lgy);
+  // 当前值
+  if(S.hist.length){
+    const last=S.hist[S.hist.length-1];
+    ctx.fillStyle='rgba(255,140,150,.95)';ctx.fillText(fmt(last.dT)+' m',pad.l+iw-40,pad.t+10);
+  }
+  // 收益
+  if(S.hist.length){
+    const rMax=Math.max(10,Math.abs(S.reward));
+    ctx.strokeStyle='rgba(185,139,255,.75)';ctx.lineWidth=1.2;ctx.beginPath();
+    S.hist.forEach((p,i)=>{
+      const x=X(p.t), y=pad.t+ih*(1-clamp((p.r/rMax+1)/2,0,1));
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    });
+    ctx.stroke();
+  }
+}
+
+/* ---------------- 小地图 ---------------- */
+function drawMap(){
+  const {ctx,w,h}=fit(document.getElementById('mapCv'));
+  ctx.clearRect(0,0,w,h);
+  const g=ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'rgba(8,30,58,.95)');g.addColorStop(1,'rgba(4,14,28,.95)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  const R=P.sensingR+15, sc=Math.min(w,h)/(2.2*R), cx=w/2, cy=h/2;
+  const X=x=>cx+x*sc, Y=y=>cy-y*sc;
+  ctx.strokeStyle='rgba(50,140,220,.13)';
+  for(let x=-Math.ceil(R/20)*20;x<=R;x+=20){
+    ctx.beginPath();ctx.moveTo(X(x),0);ctx.lineTo(X(x),h);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,Y(x));ctx.lineTo(w,Y(x));ctx.stroke();
+  }
+  ctx.beginPath();ctx.arc(cx,cy,P.sensingR*sc,0,2*Math.PI);
+  ctx.setLineDash([3,4]);ctx.strokeStyle='rgba(70,170,245,.35)';ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.arc(cx,cy,Math.max(4,P.targetR*sc),0,2*Math.PI);
+  ctx.fillStyle='rgba(38,224,166,.35)';ctx.fill();
+  ctx.strokeStyle='rgba(70,255,205,.8)';ctx.stroke();
+  // 连线
+  ctx.strokeStyle='rgba(80,200,255,.22)';
+  S.defenders.forEach(b=>{ctx.beginPath();ctx.moveTo(X(b.x),Y(b.y));ctx.lineTo(cx,cy);ctx.stroke();});
+  S.defenders.forEach((b,i)=>{
+    ctx.beginPath();ctx.arc(X(b.x),Y(b.y),3.2,0,2*Math.PI);
+    ctx.fillStyle='#4fd4ff';ctx.shadowBlur=8;ctx.shadowColor='#37c9ff';ctx.fill();ctx.shadowBlur=0;
+  });
+  if(S.attacker){
+    ctx.beginPath();ctx.arc(X(S.attacker.x),Y(S.attacker.y),3.8,0,2*Math.PI);
+    ctx.fillStyle='#ff5468';ctx.shadowBlur=10;ctx.shadowColor='#ff5468';ctx.fill();ctx.shadowBlur=0;
+  }
+  ctx.fillStyle='rgba(120,175,210,.75)';ctx.font='9px system-ui';
+  ctx.fillText('TARGET (0,0)',8,12);
+}
+
+/* ---------------- 仪表 ---------------- */
+function drawGauge(){
+  const {ctx,w,h}=fit(document.getElementById('gaugeCv'));
+  ctx.clearRect(0,0,w,h);
+  const cx=w/2, cy=h/2, r=Math.min(w,h)/2-6;
+  const a0=Math.PI*0.75, a1=Math.PI*2.25;
+  ctx.beginPath();ctx.arc(cx,cy,r,a0,a1);
+  ctx.strokeStyle='rgba(30,80,140,.85)';ctx.lineWidth=7;ctx.stroke();
+  const p=clamp(M.eff/100,0,1);
+  const grd=ctx.createLinearGradient(0,0,w,h);
+  grd.addColorStop(0,'#2ea8ff');grd.addColorStop(.6,'#4ef0d0');grd.addColorStop(1,'#9dffd0');
+  ctx.beginPath();ctx.arc(cx,cy,r,a0,a0+(a1-a0)*p);
+  ctx.strokeStyle=grd;ctx.lineWidth=7;ctx.lineCap='round';ctx.shadowBlur=14;ctx.shadowColor='rgba(70,230,220,.9)';ctx.stroke();
+  ctx.shadowBlur=0;
+  // 刻度
+  for(let i=0;i<=20;i++){
+    const a=a0+(a1-a0)*i/20;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(a)*(r-11),cy+Math.sin(a)*(r-11));
+    ctx.lineTo(cx+Math.cos(a)*(r-7),cy+Math.sin(a)*(r-7));
+    ctx.strokeStyle='rgba(90,190,255,.4)';ctx.lineWidth=1;ctx.stroke();
+  }
+}
+
+/* ---------------- 统计块 / 柱状 / 评估行 ---------------- */
+function syncStats(){
+  const gs=document.getElementById('gstats');
+  const sr=S.episodes?S.wins/S.episodes:0;
+  gs.innerHTML=
+    `<div class="gs"><span>回合</span><b>${S.episodes}</b></div>`+
+    `<div class="gs"><span>成功率</span><b>${(sr*100).toFixed(0)}%</b></div>`+
+    `<div class="gs"><span>拦截用时</span><b>${S.interceptTimes.length?fmt(S.interceptTimes[S.interceptTimes.length-1]):'--'}</b></div>`+
+    `<div class="gs"><span>最近拦截</span><b>${isFinite(S.minDefAtt)?fmt(S.minDefAtt):'--'}</b></div>`;
+}
+
+function buildBars(){
+  const el=document.getElementById('bars');
+  el.innerHTML='';
+  S.defenders.forEach((b,i)=>{
+    const d=document.createElement('div');
+    d.className='bar';
+    d.innerHTML=`<span class="bv" data-v="${i}">0.0</span>
+      <div class="bw"><i data-b="${i}" style="height:2%"></i></div>
+      <span class="bl">D${i+1}</span>`;
+    el.appendChild(d);
+  });
+}
+
+function updateBars(){
+  const bars=document.querySelectorAll('#bars .bar');
+  S.defenders.forEach((b,i)=>{
+    if(!bars[i])return;
+    const v=clamp(b.speed/3.6,0,1);
+    const i2=bars[i].querySelector('.bw i');
+    i2.style.height=(8+v*92)+'%';
+    bars[i].querySelector('.bv').textContent=b.speed.toFixed(1);
+  });
+}
+
+function evalRows(){
+  const el=document.getElementById('evalRows');
+  const br=S.batchRes;
+  const sr=br?br.sr:(S.episodes?S.wins/S.episodes:0);
+  const attR=br?br.attR:(S.episodes?S.attWins/S.episodes:0);
+  const colR=br?br.colR:(S.episodes?S.cols/S.episodes:0);
+  const toR=br?br.toR:(S.episodes?S.timeouts/S.episodes:0);
+  const mt=br?br.mt:(S.interceptTimes.length?S.interceptTimes.reduce((a,b)=>a+b,0)/S.interceptTimes.length:NaN);
+  const md=br?br.md:(isFinite(S.minDefAtt)?S.minDefAtt:NaN);
+  const rows=[
+    ['成功拦截',sr,'g',(sr*100).toFixed(0)+'%'],
+    ['攻击者突破',attR,'r',(attR*100).toFixed(0)+'%'],
+    ['防御方碰撞',colR,'o',(colR*100).toFixed(0)+'%'],
+    ['回合超时',toR,'p',(toR*100).toFixed(0)+'%'],
+    ['平均拦截时间',isFinite(mt)?clamp(1-mt/P.totalT,0,1):0,'',isFinite(mt)?fmt(mt)+' s':'--'],
+    ['最近拦截距离',isFinite(md)?clamp(1-md/Math.max(P.defendR*4,1),0,1):0,'o',isFinite(md)?fmt(md)+' m':'--'],
+    ['编队连通度',M.conn,'',(M.conn*100).toFixed(0)+'%'],
+    ['平均航速',clamp(M.meanSpeed/3.6,0,1),'',fmt(M.meanSpeed)+' m/s'],
+    ['适配器 α 均值',M.meanAlpha,'p',M.meanAlpha.toFixed(2)],
+    ['攻击者距目标',clamp(M.dT/Math.max(P.sensingR,1),0,1),'r',fmt(M.dT)+' m'],
+    ['累计平均收益',clamp((S.reward/200+1)/2,0,1),'p',fmt(S.reward,0)],
+  ];
+  el.innerHTML=rows.map(r=>
+    `<div class="erow"><span class="en">${r[0]}</span>
+      <span class="ebar"><i class="${r[2]}" style="width:${(clamp(r[1],0,1)*100).toFixed(1)}%"></i></span>
+      <span class="ev">${r[3]}</span></div>`).join('');
+}
+
+/* ---------------- HUD ---------------- */
+let hudTick=0;
+function updateHUD(){
+  const att=S.attacker, ds=S.defenders;
+  const dAtt=ds.length?Math.min(...ds.map(b=>Math.hypot(b.x-att.x,b.y-att.y))):0;
+  const stateColor=S.done?(S.done===3?'#26e0a6':(S.done===1?'#ff5468':'#ffb038')):'#7ff0ff';
+  document.getElementById('hud').innerHTML=
+    `<div class="hl"><span>回合时间</span><b>${S.t.toFixed(1)} / ${P.totalT} s</b></div>`+
+    `<div class="hl"><span>状态</span><b style="color:${stateColor}">${S.doneTxt}</b></div>`+
+    `<div class="hl"><span>攻击者距目标</span><b>${fmt(M.dT)} m</b></div>`+
+    `<div class="hl"><span>最近拦截距离</span><b>${dAtt.toFixed(1)} m</b></div>`+
+    `<div class="hl"><span>控制器</span><b>${P.controller}${P.controller==='AdaRes'?' · α≈'+M.meanAlpha.toFixed(2):''}</b></div>`;
+  document.getElementById('scaleTxt').textContent=P.sensingR+15;
+  document.getElementById('chartT').textContent=P.totalT;
+}
+
+/* ---------------- 参数面板 ---------------- */
+const GROUP1=[
+  {k:'defenderNum',n:'防御艇数量',min:1,max:6,step:1,u:'艘',re:1},
+  {k:'targetR',n:'目标区半径',min:5,max:30,step:1,u:'m'},
+  {k:'sensingR',n:'感知半径',min:30,max:100,step:5,u:'m'},
+  {k:'defendR',n:'拦截判定半径',min:2,max:12,step:.5,u:'m'},
+  {k:'collisionR',n:'碰撞半径',min:2,max:12,step:.5,u:'m'},
+  {k:'totalT',n:'回合时长',min:40,max:150,step:10,u:'s'},
+];
+const GROUP2=[
+  {k:'neighborR',n:'邻居半径',min:5,max:40,step:1,u:'m'},
+  {k:'kAtt',n:'吸引 k_att',min:0,max:2,step:.05,u:''},
+  {k:'kSep',n:'分离 k_sep',min:0,max:30,step:.5,u:''},
+  {k:'kAli',n:'对齐 k_ali',min:0,max:2,step:.05,u:''},
+  {k:'kCoh',n:'聚合 k_coh',min:0,max:2,step:.05,u:''},
+  {k:'sepGap',n:'分离安全距',min:1,max:8,step:.1,u:'m'},
+  {k:'agility',n:'攻击者机动',min:1,max:4,step:.1,u:'×',re:1},
+  {k:'kRep',n:'APF 斥力增益',min:200,max:8000,step:100,u:''},
+  {k:'repR',n:'斥力影响半径',min:10,max:80,step:5,u:'m'},
+  {k:'curStd',n:'水流扰动 σ',min:0,max:.6,step:.02,u:''},
+];
+const GROUP3=[
+  {k:'residualGain',n:'残差增益 β',min:0,max:1.5,step:.05,u:''},
+  {k:'alphaMin',n:'适配器 α 下界',min:0,max:1,step:.05,u:''},
+  {k:'alphaMax',n:'适配器 α 上界',min:0,max:1,step:.05,u:''},
+  {k:'adapterSharp',n:'适配器灵敏度',min:.5,max:8,step:.5,u:''},
+  {k:'speedMul',n:'仿真倍速',min:.25,max:4,step:.25,u:'×'},
+];
+
+function sliderRow(it){
+  const v=P[it.k];
+  return `<div class="srow">
+    <span class="slabel" title="${it.n}">${it.n}</span>
+    <input type="range" data-k="${it.k}" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}">
+    <span class="sval" id="v_${it.k}">${v}<em>${it.u||''}</em></span>
+  </div>`;
+}
+function mountPanel(id,items,title){
+  const el=document.getElementById(id);
+  el.innerHTML=(title?`<div class="grp-t">${title}</div>`:'')+items.map(sliderRow).join('');
+  el.querySelectorAll('input[type=range]').forEach(inp=>{
+    paint(inp);
+    inp.addEventListener('input',()=>{
+      const k=inp.dataset.k;
+      P[k]=parseFloat(inp.value);
+      const lab=document.getElementById('v_'+k);
+      const it=items.find(x=>x.k===k);
+      lab.innerHTML=P[k]+`<em>${it&&it.u||''}</em>`;
+      paint(inp);
+      if(it&&it.re){ resetEpisode(); resetScenes(); progressUI(); sceneReadouts(); }
+      updateMetrics();
+    });
+  });
+}
+function paint(inp){
+  const p=(inp.value-inp.min)/(inp.max-inp.min)*100;
+  inp.style.setProperty('--p',p+'%');
+}
+
+/* ---------------- 时间 ---------------- */
+function updateClock(){
+  const d=new Date();
+  const p=n=>String(n).padStart(2,'0');
+  document.getElementById('clock').textContent=`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const wk=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][d.getDay()];
+  document.getElementById('clockSub').textContent=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${wk}`;
+}
+
+/* ================= 实时图示：静水 / 洋流 双场景并行仿真 ================= */
+function makeScene(opt){
+  return Object.assign({
+    t:0,done:0,doneTxt:'待开始',reward:0,episodes:0,wins:0,attWins:0,cols:0,timeouts:0,
+    interceptTimes:[],minDists:[],defenders:[],attacker:null,hist:[],distHist:[],
+    boidsThrust:[],minDefAtt:Infinity,running:false,batch:false,batchRes:null,
+    quiet:true,flow:{x:0,y:0},noiseScale:1,frames:[]
+  },opt||{});
+}
+const SCN={
+  calm:makeScene({flow:{x:0,y:0},noiseScale:0}),
+  flow:makeScene({flow:{x:0.19,y:-0.07},noiseScale:0.2})
+};
+const SC_COL=['#4d9fd6','#22c39a','#e3ae3a'];
+
+function resetScene(st){
+  const prev=S; S=st;
+  S.t=0;S.done=0;S.doneTxt='进行中';S.reward=0;S.hist=[];S.distHist=[];S.minDefAtt=Infinity;
+  const n=Math.max(1,Math.round(P.defenderNum));
+  const att=new Boat(P.agility);
+  att.x=5; att.y=-(P.sensingR+2); att.th=Math.PI/2; att.trail=[];
+  S.attacker=att;
+  S.defenders=[];
+  for(let i=0;i<n;i++){
+    const b=new Boat(1.0);
+    const th=Math.PI/2+2*Math.PI*i/n;
+    b.x=8*Math.cos(th); b.y=8*Math.sin(th);
+    b.th=-Math.PI/2;
+    S.defenders.push(b);
+  }
+  assignSlots(); computeBoids(); att.alpha=0;
+  S.frames=[{t:0,att:[att.x,att.y,att.th],defs:S.defenders.map(b=>[b.x,b.y,b.th])}];
+  SCR.on=false; SCR.t=0;
+  S=prev;
+}
+function resetScenes(){ resetScene(SCN.calm); resetScene(SCN.flow); }
+function stepScene(st){
+  if(st.done) return;
+  const prev=S; S=st; envStep(); S=prev;
+  st.frames.push({t:st.t,att:[st.attacker.x,st.attacker.y,st.attacker.th],
+    defs:st.defenders.map(b=>[b.x,b.y,b.th])});
+  if(st.frames.length>2400) st.frames.shift();
+}
+/* 进度条 / 回放 */
+const SCR={on:false,t:0};
+function frameIdx(st){
+  if(!SCR.on) return st.frames.length-1;
+  return clamp(Math.round(SCR.t/ACTION_T),0,st.frames.length-1);
+}
+
+/* ---- (a)(c) 平面轨迹 ---- */
+function drawSceneTrack(cvId,st,withFlow,idx){
+  const cv=document.getElementById(cvId); if(!cv) return;
+  const F=st.frames||[];
+  const last=clamp(idx==null?F.length-1:idx,0,Math.max(0,F.length-1));
+  const cur=F[last]||{t:0,att:[-99,-99,0],defs:[]};
+  const {ctx,w,h}=fit(cv);
+  ctx.clearRect(0,0,w,h);
+  const g=ctx.createRadialGradient(w*0.5,h*0.4,0,w*0.5,h*0.4,Math.max(w,h)*0.85);
+  g.addColorStop(0,'#082647');g.addColorStop(.6,'#051529');g.addColorStop(1,'#030a14');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+
+  const pad={l:36,r:12,t:12,b:24};
+  const iw=w-pad.l-pad.r, ih=h-pad.t-pad.b;
+  const xr=44, yTop=22, yBot=-(P.sensingR+8);
+  const sc=Math.min(iw/(2*xr),ih/(yTop-yBot));
+  const cx=pad.l+iw/2, cy=pad.t+ih*(yTop/(yTop-yBot));
+  const X=x=>cx+x*sc, Y=y=>cy-y*sc;
+
+  // 绘图区边框
+  const px0=X(-xr), px1=X(xr), py0=Y(yTop), py1=Y(yBot);
+  ctx.save();ctx.fillStyle='rgba(4,14,28,.55)';ctx.fillRect(px0,py0,px1-px0,py1-py0);
+  ctx.strokeStyle='rgba(70,150,215,.35)';ctx.lineWidth=1;ctx.strokeRect(px0,py0,px1-px0,py1-py0);
+  ctx.restore();
+  // 图例（右侧留白）
+  if(w-px1>84){
+    const lx=px1+14; let ly=py0+12;
+    ctx.save();ctx.font='10px system-ui';
+    const items=[['#4d9fd6','防御艇 1'],['#22c39a','防御艇 2'],['#e3ae3a','防御艇 3'],
+                 ['#ff5468','攻击艇'],['#dc5a40','目标区域'],['#22c39a','合围点']];
+    items.forEach((it,i)=>{
+      ctx.fillStyle=it[0];
+      if(i===5){ctx.beginPath();ctx.arc(lx+5,ly-3,3.4,0,2*Math.PI);ctx.strokeStyle=it[0];ctx.lineWidth=1.2;ctx.stroke();}
+      else ctx.fillRect(lx,ly-6,11,3);
+      ctx.fillStyle='rgba(160,205,235,.92)';ctx.fillText(it[1],lx+17,ly);
+      ly+=17;
+    });
+    if(withFlow){
+      ctx.strokeStyle='rgba(150,180,205,.8)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(lx,ly-5);ctx.lineTo(lx+11,ly-1);ctx.stroke();
+      ctx.fillStyle='rgba(160,205,235,.92)';ctx.fillText('洋流',lx+17,ly);
+    }
+    ctx.restore();
+  }
+
+  ctx.save();ctx.beginPath();ctx.rect(px0,py0,px1-px0,py1-py0);ctx.clip();
+
+  // 网格
+  ctx.save();ctx.strokeStyle='rgba(56,140,220,.14)';ctx.lineWidth=1;
+  for(let x=-40;x<=40;x+=20){ctx.beginPath();ctx.moveTo(X(x),Y(yTop));ctx.lineTo(X(x),Y(yBot));ctx.stroke();}
+  for(let y=-80;y<=20;y+=20){ctx.beginPath();ctx.moveTo(X(-xr),Y(y));ctx.lineTo(X(xr),Y(y));ctx.stroke();}
+  ctx.restore();
+
+  // 坐标刻度
+  ctx.save();ctx.fillStyle='rgba(120,170,210,.55)';ctx.font='9px system-ui';
+  for(let x=-40;x<=40;x+=20) ctx.fillText(String(x),X(x)-5,Y(yBot)+13);
+  for(let y=-80;y<=20;y+=20) ctx.fillText(String(y),4,Y(y)+3);
+  ctx.fillStyle='rgba(140,190,225,.6)';
+  ctx.fillText('横向位置 / m',X(0)-28,h-5);
+  ctx.save();ctx.translate(11,Y(-30));ctx.rotate(-Math.PI/2);
+  ctx.fillText('纵向位置 / m',-28,0);ctx.restore();
+  ctx.restore();
+
+  // 洋流箭头
+  if(withFlow){
+    ctx.save();ctx.strokeStyle='rgba(150,180,205,.5)';ctx.fillStyle='rgba(150,180,205,.5)';ctx.lineWidth=1;
+    const ang=Math.atan2(st.flow.y,st.flow.x);
+    for(let x=-40;x<=40;x+=16){
+      for(let y=-72;y<=24;y+=16){
+        const px=X(x),py=Y(y),L=9;
+        const ex=px+Math.cos(ang)*L, ey=py-Math.sin(ang)*L;
+        ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(ex,ey);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(ex,ey);
+        ctx.lineTo(ex-Math.cos(ang-0.5)*3.6,ey+Math.sin(ang-0.5)*3.6);
+        ctx.lineTo(ex-Math.cos(ang+0.5)*3.6,ey+Math.sin(ang+0.5)*3.6);
+        ctx.closePath();ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 目标区域（方框）
+  ctx.save();ctx.strokeStyle='rgba(220,90,64,.85)';ctx.lineWidth=1.4;
+  ctx.strokeRect(X(-P.targetR),Y(P.targetR),2*P.targetR*sc,2*P.targetR*sc);ctx.restore();
+
+  // 航迹
+  for(let j=0;j<cur.defs.length;j++){
+    if(last<1) break;
+    ctx.save();ctx.strokeStyle=SC_COL[j%3];ctx.lineWidth=1.6;ctx.globalAlpha=.92;
+    ctx.beginPath();
+    for(let k=0;k<=last;k++){
+      const p=F[k].defs[j]; if(!p) continue;
+      const px=X(p[0]),py=Y(p[1]); k?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.stroke();ctx.restore();
+  }
+  if(last>=1){
+    ctx.save();ctx.strokeStyle='#ff5468';ctx.lineWidth=1.6;ctx.globalAlpha=.92;
+    ctx.beginPath();
+    for(let k=0;k<=last;k++){
+      const p=F[k].att;
+      const px=X(p[0]),py=Y(p[1]); k?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.stroke();ctx.restore();
+  }
+
+  // 合围点（最近接近位置）
+  let best={d:Infinity,x:0,y:0,ok:false};
+  for(let k=0;k<=last;k++){
+    const a=F[k].att;
+    for(let j=0;j<F[k].defs.length;j++){
+      const p=F[k].defs[j]; if(!p) continue;
+      const d=Math.hypot(p[0]-a[0],p[1]-a[1]);
+      if(d<best.d) best={d,x:(p[0]+a[0])/2,y:(p[1]+a[1])/2,ok:true};
+    }
+  }
+  if(best.ok&&last>=1){
+    ctx.save();ctx.strokeStyle='rgba(34,195,154,.9)';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.arc(X(best.x),Y(best.y),7*sc,0,2*Math.PI);ctx.stroke();
+    ctx.fillStyle='rgba(34,195,154,.18)';ctx.fill();ctx.restore();
+  }
+
+  // 艇位（箭头）
+  const glyph=(p,color)=>{
+    if(!p) return;
+    ctx.save();ctx.translate(X(p[0]),Y(p[1]));ctx.rotate(-p[2]);
+    ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-3.6,3.2);ctx.lineTo(-1.6,0);ctx.lineTo(-3.6,-3.2);
+    ctx.closePath();ctx.fillStyle=color;ctx.shadowBlur=9;ctx.shadowColor=color;ctx.fill();ctx.restore();
+  };
+  cur.defs.forEach((p,i)=>glyph(p,SC_COL[i%3]));
+  if(last>0) glyph(cur.att,'#ff5468');
+  ctx.restore();
+
+  // 状态角标
+  ctx.save();ctx.font='10px system-ui';ctx.fillStyle=SCR.on?'rgba(255,190,90,.95)':'rgba(140,200,240,.8)';
+  ctx.fillText((SCR.on?'◀ 回放 ':'')+'t '+cur.t.toFixed(1)+' s',pad.l+2,pad.t+11);
+  ctx.restore();
+}
+
+/* ---- (b)(d) 艇间距离 ---- */
+function drawSceneDist(cvId,st,idx){
+  const cv=document.getElementById(cvId); if(!cv) return;
+  const F=st.frames||[];
+  const last=clamp(idx==null?F.length-1:idx,0,Math.max(0,F.length-1));
+  const curT=F[last]?F[last].t:0;
+  const {ctx,w,h}=fit(cv);
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle='rgba(3,12,24,.6)';ctx.fillRect(0,0,w,h);
+  const pad={l:38,r:12,t:14,b:26};
+  const iw=w-pad.l-pad.r, ih=h-pad.t-pad.b;
+  const xmax=Math.max(12,Math.min(P.totalT,Math.ceil((curT+0.6)/4)*4));
+  const ymax=70;
+  const X=t=>pad.l+iw*clamp(t/xmax,0,1);
+  const Y=d=>pad.t+ih*(1-clamp(d/ymax,0,1));
+
+  ctx.save();ctx.strokeStyle='rgba(60,150,225,.16)';ctx.lineWidth=1;
+  for(let i=0;i<=7;i++){const y=pad.t+ih*i/7;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+iw,y);ctx.stroke();}
+  for(let t=0;t<=xmax;t+=Math.max(2,Math.round(xmax/6))){
+    ctx.beginPath();ctx.moveTo(X(t),pad.t);ctx.lineTo(X(t),pad.t+ih);ctx.stroke();
+  }
+  ctx.restore();
+
+  // 刻度
+  ctx.save();ctx.fillStyle='rgba(120,170,210,.6)';ctx.font='9px system-ui';
+  ctx.fillText('70',6,pad.t+4);
+  ctx.fillText('0',10,pad.t+ih+3);
+  for(let t=0;t<=xmax;t+=Math.max(2,Math.round(xmax/6))) ctx.fillText(t+'',X(t)-3,pad.t+ih+12);
+  ctx.fillStyle='rgba(140,190,225,.6)';
+  ctx.fillText('时间 / s',pad.l+iw/2-16,h-4);
+  ctx.save();ctx.translate(9,pad.t+ih/2);ctx.rotate(-Math.PI/2);
+  ctx.fillText('距进攻艇距离 / m',-44,0);ctx.restore();
+  ctx.restore();
+
+  // 拦截阈值
+  ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle='rgba(190,205,220,.75)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(pad.l,Y(P.defendR));ctx.lineTo(pad.l+iw,Y(P.defendR));ctx.stroke();ctx.restore();
+
+  // 曲线
+  for(let j=0;j<st.defenders.length;j++){
+    ctx.save();ctx.strokeStyle=SC_COL[j%3];ctx.lineWidth=1.6;ctx.shadowBlur=6;ctx.shadowColor=SC_COL[j%3];
+    ctx.beginPath();
+    for(let i=0;i<Math.min(last,st.distHist.length);i++){
+      const row=st.distHist[i];
+      const px=X(row[0]),py=Y(row[j+1]);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.stroke();ctx.restore();
+  }
+
+  // 时间游标（回放）
+  if(SCR.on&&curT>0){
+    ctx.save();ctx.strokeStyle='rgba(255,190,90,.85)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(X(curT),pad.t);ctx.lineTo(X(curT),pad.t+ih);ctx.stroke();ctx.restore();
+  }
+
+  // 图例
+  ctx.save();ctx.font='9px system-ui';
+  st.defenders.forEach((b,j)=>{
+    const lx=pad.l+6+j*62, ly=pad.t+10;
+    ctx.fillStyle=SC_COL[j%3];ctx.fillRect(lx,ly-4,10,3);
+    ctx.fillStyle='rgba(160,205,235,.9)';ctx.fillText('防御艇'+(j+1),lx+13,ly);
+  });
+  ctx.restore();
+}
+
+function sceneHeadTxt(st,idx){
+  const F=st.frames||[];
+  const last=clamp(idx==null?F.length-1:idx,0,Math.max(0,F.length-1));
+  const t=F[last]?F[last].t:0;
+  let md=Infinity;
+  for(let i=0;i<Math.min(last,st.distHist.length);i++) md=Math.min(md,...st.distHist[i].slice(1));
+  const tail=SCR.on?' · 回放':(st.done?(' · '+st.doneTxt):'');
+  return 't '+t.toFixed(1)+' s'+(isFinite(md)?' · 最近 '+md.toFixed(1)+' m':'')+tail;
+}
+
+function sceneReadouts(){
+  const set=(id,v)=>{const el=document.getElementById(id); if(el&&el.textContent!==v) el.textContent=v;};
+  const rows=[
+    {st:SCN.calm, h:['scHeadA','scHeadB'], t:['scT1','rtT1'], d:['scD1','rtD1'], s:'rtS1'},
+    {st:SCN.flow, h:['scHeadC','scHeadD'], t:['scT2','rtT2'], d:['scD2','rtD2'], s:'rtS2'}
+  ];
+  rows.forEach(r=>{
+    const st=r.st;
+    const idx=frameIdx(st);
+    const F=st.frames||[];
+    const cur=F[clamp(idx,0,Math.max(0,F.length-1))]||{t:0};
+    const head=sceneHeadTxt(st,idx);
+    r.h.forEach(id=>set(id,head));
+    const tTxt=cur.t.toFixed(1)+' s';
+    r.t.forEach(id=>set(id,tTxt));
+    let md=Infinity;
+    for(let i=0;i<Math.min(idx,st.distHist.length);i++) md=Math.min(md,...st.distHist[i].slice(1));
+    const mdTxt=isFinite(md)?md.toFixed(1)+' m':'—';
+    r.d.forEach(id=>set(id,mdTxt));
+    const ok=st.done===3;
+    const txt=SCR.on?'回放中':(st.done?st.doneTxt:'进行中');
+    const el=document.getElementById(r.s);
+    if(el){
+      const sp=el.firstElementChild;
+      if(sp){ if(sp.textContent!==txt) sp.textContent=txt;
+        const cls='st '+(ok?'ok':'warn');
+        if(sp.className!==cls) sp.className=cls;
+      }else if(el.textContent!==txt) el.textContent=txt;
+    }
+  });
+  const tag=document.getElementById('scTag');
+  if(tag){
+    const done=SCN.calm.done&&SCN.flow.done;
+    const v=SCR.on?'回放':(done?'已结束':'LIVE');
+    if(tag.textContent!==v) tag.textContent=v;
+  }
+  progressUI();
+}
+
+/* ---------------- 进度条 ---------------- */
+function progressUI(){
+  const r=document.getElementById('progRange'); if(!r) return;
+  const total=Math.max(10,P.totalT);
+  if(!r.dataset.tk){
+    r.dataset.tk='1';
+    const mx=document.getElementById('progMax'); if(mx) mx.textContent=String(total);
+    const tk=document.getElementById('progTicks');
+    if(tk){
+      tk.innerHTML='';
+      const step=total/8;
+      for(let i=0;i<=8;i++){
+        const d=document.createElement('span');
+        d.textContent=String(Math.round(i*step));
+        tk.appendChild(d);
+      }
+    }
+  }
+  const recorded=Math.max(SCN.calm.frames.length,SCN.flow.frames.length);
+  const liveT=(recorded-1)*ACTION_T;
+  const shown=SCR.on?SCR.t:Math.min(liveT,total);
+  if(Math.abs(+r.value-shown)>0.05) r.value=shown.toFixed(1);
+  r.style.setProperty('--p',(shown/total*100).toFixed(2)+'%');
+  const val=document.getElementById('progVal'); if(val) val.textContent=shown.toFixed(1);
+  const tag=document.getElementById('progTag');
+  if(tag){
+    const v=SCR.on?('回放 · 已录制 '+liveT.toFixed(1)+' s'):(liveT>0?'实时 · '+liveT.toFixed(1)+' s':'实时');
+    if(tag.textContent!==v) tag.textContent=v;
+  }
+  const lb=document.getElementById('progLive');
+  if(lb){
+    const on=!SCR.on;
+    if(lb.classList.contains('on')!==on) lb.classList.toggle('on',on);
+  }
+}
+
+/* ---------------- 渲染循环 ---------------- */
+let last=performance.now(), acc=0, sacc=0, frame=0;
+function loop(ts){
+  const dt=Math.min(0.1,(ts-last)/1000); last=ts;
+  const simView=!document.getElementById('viewSim').hidden;
+  if(!simView){
+    // 图示视图：两个场景并行推进（回放时不推进）
+    if(S.running&&!S.batch&&!SCR.on){
+      sacc+=dt*P.speedMul;
+      let g=0;
+      while(sacc>=ACTION_T&&g++<12){ stepScene(SCN.calm); stepScene(SCN.flow); sacc-=ACTION_T; }
+    }
+    drawSceneTrack('scTrackA',SCN.calm,false,frameIdx(SCN.calm));
+    drawSceneDist('scDistA',SCN.calm,frameIdx(SCN.calm));
+    drawSceneTrack('scTrackC',SCN.flow,true,frameIdx(SCN.flow));
+    drawSceneDist('scDistC',SCN.flow,frameIdx(SCN.flow));
+    if((frame++&3)===0) sceneReadouts();
+    requestAnimationFrame(loop); return;
+  }
+  if(S.running&&!S.done&&!S.batch){
+    acc+=dt*P.speedMul;
+    let guard=0;
+    while(acc>=ACTION_T&&guard++<12&&!S.done){ envStep(); acc-=ACTION_T; }
+  }
+  drawMain(); drawRadar(); drawChart(); drawMap(); drawGauge();
+  if((frame++&3)===0){ updateHUD(); updateBars(); evalRows(); }
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- 控制 ---------------- */
+function setRunning(on){
+  S.running=on;
+  const dot=document.getElementById('runDot'), txt=document.getElementById('runTxt');
+  const btn=document.getElementById('btnRun');
+  if(on){dot.className='dot on';txt.textContent='运行中';btn.textContent='⏸ 暂停仿真';}
+  else{dot.className='dot pause';txt.textContent='已暂停';btn.textContent='▶ 开始仿真';}
+}
+function bindUI(){
+  document.querySelectorAll('#tabs .tab').forEach(t=>{
+    t.addEventListener('click',()=>{
+      document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.remove('on'));
+      t.classList.add('on');
+      P.controller=t.dataset.ctrl;
+      document.getElementById('ctrlTag').textContent=P.controller;
+    });
+  });
+  document.getElementById('btnRun').addEventListener('click',()=>{
+    if(S.done) resetEpisode();
+    setRunning(!S.running);
+  });
+  document.getElementById('btnStep').addEventListener('click',()=>{
+    if(S.done) resetEpisode();
+    envStep();
+  });
+  document.getElementById('btnReset').addEventListener('click',()=>{
+    resetEpisode(); setRunning(false);
+  });
+  document.getElementById('btnDefault').addEventListener('click',()=>{
+    Object.assign(P,DEF);
+    mountPanel('p1',GROUP1,'环境尺度');
+    mountPanel('p2',GROUP2,'集群 / 对抗');
+    mountPanel('p3',GROUP3,'策略混合');
+    document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.toggle('on',x.dataset.ctrl===P.controller));
+    document.getElementById('ctrlTag').textContent=P.controller;
+    resetEpisode(); setRunning(false);
+  });
+  document.getElementById('btnBatch').addEventListener('click',runBatch);
+  document.querySelectorAll('#vsw .vbtn').forEach(b=>{
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('#vsw .vbtn').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+      const fig=b.dataset.view==='fig';
+      document.getElementById('viewSim').hidden=fig;
+      document.getElementById('viewFig').hidden=!fig;
+      if(fig){
+        if(!SCR.on&&(SCN.calm.done||SCN.flow.done)&&!S.batch) resetScenes();
+        if(!S.running) setRunning(true);
+        progressUI(); sceneReadouts();
+      }
+    });
+  });
+  document.getElementById('toSim').addEventListener('click',()=>{
+    document.querySelectorAll('#vsw .vbtn').forEach(x=>x.classList.toggle('on',x.dataset.view==='sim'));
+    document.getElementById('viewSim').hidden=false;
+    document.getElementById('viewFig').hidden=true;
+  });
+  document.getElementById('figRun').addEventListener('click',()=>{
+    if(SCN.calm.done||SCN.flow.done) resetScenes();
+    setRunning(!S.running);
+  });
+  document.getElementById('figReset').addEventListener('click',()=>{
+    resetScenes(); setRunning(true); progressUI(); sceneReadouts();
+  });
+  const pr=document.getElementById('progRange');
+  if(pr){
+    pr.addEventListener('input',()=>{
+      SCR.on=true; SCR.t=+pr.value;
+      progressUI(); sceneReadouts();
+    });
+    pr.addEventListener('change',()=>{
+      SCR.on=true; SCR.t=+pr.value;
+      progressUI(); sceneReadouts();
+    });
+  }
+  const pl=document.getElementById('progLive');
+  if(pl){
+    pl.addEventListener('click',()=>{
+      SCR.on=false; SCR.t=0;
+      if(SCN.calm.done||SCN.flow.done) resetScenes();
+      setRunning(true);
+      progressUI(); sceneReadouts();
+    });
+  }
+  window.addEventListener('keydown',e=>{
+    if(e.code==='Space'){e.preventDefault();setRunning(!S.running);}
+  });
+}
+
+async function runBatch(){
+  if(S.batch) return;
+  S.batch=true; S.running=false;
+  const snap={episodes:S.episodes,wins:S.wins,attWins:S.attWins,cols:S.cols,timeouts:S.timeouts,
+    it:S.interceptTimes.slice(),md:S.minDists.slice()};
+  const btn=document.getElementById('btnBatch');
+  const tag=document.getElementById('batchTag');
+  btn.disabled=true; btn.textContent='评估中…';
+  const N=50, stat={wins:0,att:0,col:0,to:0,times:[],mins:[]};
+  for(let i=0;i<N;i++){
+    resetEpisode();
+    let steps=0;
+    while(!S.done&&steps++<1400) envStep();
+    if(S.done===3){stat.wins++;stat.times.push(S.t);}
+    else if(S.done===1)stat.att++;
+    else if(S.done===2)stat.col++;
+    else stat.to++;
+    stat.mins.push(S.minDefAtt);
+    tag.textContent=`评估 ${i+1}/${N}`;
+    if(i%5===4) await new Promise(r=>setTimeout(r,0));
+  }
+  S.batchRes={
+    sr:stat.wins/N,attR:stat.att/N,colR:stat.col/N,toR:stat.to/N,
+    mt:stat.times.length?stat.times.reduce((a,b)=>a+b,0)/stat.times.length:NaN,
+    md:(()=>{const v=stat.mins.filter(isFinite);return v.length?v.reduce((a,b)=>a+b,0)/v.length:NaN;})()
+  };
+  // 还原批量评估前的累计统计，避免污染实时计数
+  S.episodes=snap.episodes;S.wins=snap.wins;S.attWins=snap.attWins;
+  S.cols=snap.cols;S.timeouts=snap.timeouts;
+  S.interceptTimes=snap.it;S.minDists=snap.md;
+  tag.textContent=`已评估 ${N} 回合 · SR ${(stat.wins/N*100).toFixed(0)}%`;
+  S.batch=false;
+  btn.disabled=false; btn.textContent='⚡ 批量评估 50 回合（当前参数）';
+  resetEpisode();
+  syncStats(); evalRows();
+}
+
+/* ---------------- 启动 ---------------- */
+mountPanel('p1',GROUP1);
+mountPanel('p2',GROUP2);
+mountPanel('p3',GROUP3);
+bindUI();
+resetEpisode();
+setRunning(true);
+updateClock(); setInterval(updateClock,1000);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
