@@ -1,1 +1,11 @@
-{"member":"FOUble","pages":[{"title":"2018 IDT｜微型无人机集群协同搜索","category":"论文结果展示","description":"四类场景论文数据、95%置信区间与重复观测教学实验。","path":"index.html"}]}
+{
+  "member": "FOUble",
+  "pages": [
+    {
+      "title": "2018 IDT｜微型无人机集群协同搜索",
+      "category": "论文结果展示",
+      "description": "交互观测实验、真实教学数据回放、四类场景论文结果及导出。",
+      "path": "index.html"
+    }
+  ]
+}
