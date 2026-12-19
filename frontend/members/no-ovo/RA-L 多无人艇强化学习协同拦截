@@ -5,473 +5,466 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ARBoids 多 USV 协同目标防御 · 仿真调参台</title>
 <style>
-  :root{
-    --bg:#03080f;
-    --panel-a:rgba(9,29,58,.92);
-    --panel-b:rgba(5,15,32,.94);
-    --line:rgba(46,140,255,.26);
-    --line-soft:rgba(46,140,255,.14);
-    --cyan:#37c9ff;
-    --cyan-dim:#7fb2d8;
-    --txt:#cfe6fa;
-    --dim:#6f95b8;
-    --green:#26e0a6;
-    --orange:#ffb038;
-    --red:#ff5468;
-    --purple:#b98bff;
-  }
-  *{box-sizing:border-box}
-  [hidden]{display:none!important}
-  html,body{height:100%}
-  body{
-    margin:0;background:var(--bg);color:var(--txt);
-    font-family:"HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
-    font-size:12px;overflow:hidden;
-    background-image:
-      radial-gradient(1200px 600px at 50% -10%, rgba(24,90,180,.22), transparent 70%),
-      radial-gradient(900px 500px at 95% 100%, rgba(16,60,130,.18), transparent 70%);
-  }
-  .app{height:100vh;display:grid;grid-template-rows:54px minmax(0,1fr);gap:0}
+:root {
+  color-scheme: dark;
+  --page: #040e1c;
+  --panel: #08192d;
+  --plot: #051424;
+  --edge: #1a4666;
+  --line: #16354e;
+  --text: #e5f2ff;
+  --muted: #9db8ce;
+  --cyan: #46d9f8;
+  --warning: #ffcd83;
+  --danger: #ff8a95;
+  --green: #55d7b1;
+  --track-1: #48defb;
+  --track-2: #f0bb60;
+  --track-3: #55d7b1;
+  --target: #ff7d91;
+  font-family: "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--page);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh;
+  font-size: 14px;
+  background: radial-gradient(ellipse at 50% 0, #0b254140, transparent 64%), var(--page);
+}
+h1 { font-size: clamp(18px, 2.1vw, 26px); margin: 0; color: #ebf8ff; text-shadow: 0 0 16px #40bdff45; overflow-wrap: anywhere; }
+h2 { margin: 0 0 12px; font-size: 17px; color: #d5f1ff; font-weight: 600; }
+h3 { margin: 0; }
 
-  /* ================= header ================= */
-  .hdr{
-    position:relative;display:flex;align-items:center;justify-content:space-between;
-    padding:0 14px;background:linear-gradient(180deg,rgba(13,44,88,.95),rgba(4,12,26,.96));
-    border-bottom:1px solid rgba(56,150,255,.4);
-    box-shadow:0 6px 22px rgba(0,0,0,.55), inset 0 -14px 30px rgba(12,60,130,.25);
-  }
-  .hdr:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
-    background:linear-gradient(90deg,transparent,rgba(80,200,255,.9),transparent)}
-  .hdr-left{display:flex;flex-direction:column;line-height:1.15;min-width:150px}
-  .clock{font-size:17px;font-weight:600;letter-spacing:1.5px;color:#dff2ff;font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(60,180,255,.65)}
-  .clock-sub{font-size:10px;color:var(--dim);letter-spacing:.5px}
-  .hdr-center{position:absolute;left:50%;top:0;bottom:0;transform:translateX(-50%);display:flex;align-items:center;gap:14px;pointer-events:none}
-  .deco{width:120px;height:8px;opacity:.85;
-    background:repeating-linear-gradient(90deg,rgba(90,190,255,.65) 0 3px,transparent 3px 9px);
-    clip-path:polygon(0 50%,8px 0,100% 0,100% 100%,8px 100%)}
-  .hdr-center h1{margin:0;font-size:20px;font-weight:600;letter-spacing:5px;color:#eaf7ff;
-    text-shadow:0 0 18px rgba(60,180,255,.85),0 0 4px rgba(180,230,255,.9);white-space:nowrap}
-  .hdr-right{display:flex;align-items:center;gap:8px}
-  .tabs{display:flex;gap:6px}
-  .tab{
-    cursor:pointer;padding:5px 11px;font-size:11px;letter-spacing:.6px;color:#93bede;
-    background:linear-gradient(180deg,rgba(24,76,146,.6),rgba(9,28,56,.55));
-    border:1px solid rgba(60,150,240,.35);border-radius:2px;transition:.15s;white-space:nowrap;
-  }
-  .tab:hover{color:#dcf3ff;border-color:rgba(90,190,255,.7)}
-  .tab.on{color:#04121f;font-weight:700;background:linear-gradient(180deg,#66dcff,#1c9edd);
-    border-color:#8ee6ff;box-shadow:0 0 14px rgba(60,190,255,.55)}
-  .runpill{display:flex;align-items:center;gap:6px;font-size:11px;color:#9fc6e4;
-    padding:4px 9px;border:1px solid var(--line);border-radius:2px;background:rgba(8,26,52,.7)}
-  .dot{width:6px;height:6px;border-radius:50%;background:#4b657f;display:inline-block}
-  .dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
-  .dot.pause{background:var(--orange);box-shadow:0 0 8px var(--orange)}
+/* ---------- 页头 ---------- */
+header {
+  padding: 18px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(180deg, #0d2440 0%, #08192e 100%);
+  border-bottom: 1px solid #23a2ce;
+  box-shadow: 0 2px 16px #0699d42e;
+}
+.paper-heading { flex: 1 1 30rem; min-width: 0; }
+header p { font-size: 13px; color: var(--muted); margin: 5px 0 0; }
+.hdr-side { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border: 1px solid #286481; border-radius: 4px;
+  background: #09283e; color: var(--cyan); font-size: 14px; white-space: nowrap;
+}
+.pill.clock { flex-direction: column; align-items: flex-end; gap: 1px; padding: 4px 12px; }
+.pill.clock b { font-size: 15px; letter-spacing: 1px; font-variant-numeric: tabular-nums; color: #dff2ff; font-weight: 600; }
+.pill.clock span { font-size: 11px; color: var(--muted); letter-spacing: .3px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #4b657f; }
+.dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.dot.pause { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
 
-  /* ================= layout ================= */
-  .main{display:grid;grid-template-columns:308px minmax(0,1fr) 320px;gap:8px;padding:8px;min-height:0}
-  .col{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
-  .center{display:grid;grid-template-rows:minmax(0,1.62fr) minmax(0,1fr);gap:8px}
-  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0}
+/* ---------- 控制器分段 ---------- */
+.seg { display: flex; gap: 4px; }
+.seg .tab {
+  padding: 6px 11px; font-size: 13px; font-family: inherit; cursor: pointer;
+  border: 1px solid #275677; border-radius: 4px; background: #0b2740; color: var(--text);
+  white-space: nowrap; transition: .15s;
+}
+.seg .tab:hover { border-color: var(--cyan); }
+.seg .tab.on { background: #10496a; color: #f0fcff; border-color: var(--cyan); }
 
-  .panel{
-    position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;
-    background:linear-gradient(180deg,var(--panel-a),var(--panel-b));
-    border:1px solid var(--line);
-    box-shadow:inset 0 0 26px rgba(20,80,170,.14), 0 4px 18px rgba(0,0,0,.35);
-  }
-  .panel:before,.panel:after{content:"";position:absolute;width:9px;height:9px;border:1px solid rgba(90,200,255,.75);pointer-events:none}
-  .panel:before{left:-1px;top:-1px;border-right:0;border-bottom:0}
-  .panel:after{right:-1px;bottom:-1px;border-left:0;border-top:0}
-  .panel-h{
-    flex:0 0 30px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 9px;
-    background:linear-gradient(90deg,rgba(26,92,182,.5),rgba(12,38,74,.15));
-    border-bottom:1px solid var(--line-soft);
-  }
-  .panel-h .tt{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:1px;color:#daefff;white-space:nowrap}
-  .panel-h .tt i{width:3px;height:12px;background:linear-gradient(180deg,#7ee6ff,#1f9fe0);box-shadow:0 0 8px rgba(70,200,255,.9)}
-  .panel-h .ht{font-size:10px;color:var(--dim);letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .panel-h .ht em{font-style:normal;color:var(--cyan)}
-  .body{flex:1;min-height:0;display:flex;flex-direction:column}
+/* ---------- 三列布局 ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 292px minmax(520px, 1fr) 306px;
+  gap: 18px;
+  padding: 20px;
+  max-width: 1780px;
+  margin: auto;
+  align-items: start;
+}
+.card {
+  position: relative; min-width: 0;
+  background: linear-gradient(155deg, #0a2037, var(--panel) 58%);
+  border: 1px solid var(--edge); border-radius: 4px; padding: 17px;
+  box-shadow: inset 0 1px 0 #5acdf217, 0 4px 15px #02081045;
+}
+.card::before {
+  content: ""; position: absolute; top: -1px; left: 0; width: 58px; height: 2px;
+  background: linear-gradient(90deg, var(--cyan), #46d9f800); pointer-events: none;
+}
+.bottom { grid-column: 1 / -1; }
 
-  .cwrap{position:relative;flex:1;min-height:0}
-  canvas{display:block;width:100%;height:100%}
-  .hud{position:absolute;left:10px;top:8px;display:flex;flex-direction:column;gap:2px;pointer-events:none;
-    font-size:10.5px;color:#9dc7e6;text-shadow:0 1px 3px #000}
-  .hud b{color:#7ff0ff;font-weight:600;font-variant-numeric:tabular-nums}
-  .hud .hl{display:flex;gap:8px;align-items:center}
-  .hud .hl span{width:64px;color:#6d94b6}
-  .legend{position:absolute;right:9px;bottom:7px;display:flex;gap:11px;font-size:10px;color:#8fb6d6;pointer-events:none}
-  .legend i{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:1px;vertical-align:-1px}
+/* ---------- 参数 ---------- */
+.field { margin: 13px 0; }
+.field label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13.5px; color: #cfe6f7; }
+.field b { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 600; }
+.field b em { font-style: normal; color: #7fa8c8; font-size: 11px; margin-left: 2px; }
+input[type=range] { width: 100%; margin-top: 7px; accent-color: var(--cyan); cursor: pointer; }
+input[type=number] {
+  width: 84px; padding: 4px; border: 1px solid #28607b; border-radius: 4px;
+  background: #061627; color: var(--text); font: inherit;
+}
+.smalltitle {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  color: #d1e8fa; font-size: 13.5px; margin: 18px 0 6px;
+  padding-top: 12px; border-top: 1px solid var(--line);
+}
+.smalltitle:first-child { margin-top: 5px; padding-top: 0; border-top: 0; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 12px 0 0; }
+.tagline { font-size: 12px; color: var(--muted); font-weight: 400; }
+.tagline em { font-style: normal; color: var(--cyan); font-variant-numeric: tabular-nums; }
 
-  /* ================= sliders ================= */
-  .scroll{overflow-y:auto;overflow-x:hidden;min-height:0;padding:3px 8px 6px}
-  .scroll::-webkit-scrollbar{width:5px}
-  .scroll::-webkit-scrollbar-thumb{background:rgba(60,150,240,.45);border-radius:3px}
-  .scroll::-webkit-scrollbar-track{background:rgba(8,24,46,.5)}
-  .srow{display:grid;grid-template-columns:99px minmax(0,1fr) 42px;align-items:center;gap:5px;height:21px}
-  .slabel{font-size:10px;color:#93b9d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}
-  .sval{font-size:10px;color:#68e4ff;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .sval em{font-style:normal;color:#7fa8c8;font-size:8.5px;margin-left:1px}
-  input[type=range]{
-    -webkit-appearance:none;appearance:none;width:100%;height:11px;background:transparent;margin:0;cursor:pointer;
-  }
-  input[type=range]::-webkit-slider-runnable-track{
-    height:4px;border-radius:2px;
-    background:linear-gradient(90deg,rgba(45,170,255,.85) 0%,rgba(45,170,255,.85) var(--p,50%),rgba(30,70,120,.65) var(--p,50%),rgba(30,70,120,.65) 100%);
-    box-shadow:inset 0 0 5px rgba(0,0,0,.6)
-  }
-  input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none;width:10px;height:12px;margin-top:-4px;border-radius:1px;
-    background:linear-gradient(180deg,#a6edff,#23a9e8);border:1px solid #cdf6ff;
-    box-shadow:0 0 9px rgba(60,200,255,.95)
-  }
-  input[type=range]::-moz-range-track{height:4px;background:rgba(30,70,120,.65);border-radius:2px}
-  input[type=range]::-moz-range-thumb{width:10px;height:12px;border:1px solid #cdf6ff;background:#2bb4ec;border-radius:1px}
-  .grp-t{display:flex;align-items:center;gap:6px;font-size:10px;color:#5f86a8;letter-spacing:1.2px;margin:7px 0 3px}
-  .grp-t:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-soft),transparent)}
+/* ---------- 按钮 ---------- */
+button {
+  white-space: nowrap;
+  padding: 8px 11px; border: 1px solid #275677; border-radius: 4px;
+  background: #0b2740; color: var(--text); cursor: pointer; font: inherit; font-size: 13.5px;
+}
+button:hover:not(:disabled) { border-color: var(--cyan); }
+button.primary { background: #10496a; color: #edfbff; border-color: #349fbd; }
+button.primary:hover:not(:disabled) { background: #145878; }
+button:disabled { opacity: .5; cursor: default; }
+.buttons { display: flex; gap: 7px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+.buttons button { flex: 1 1 0; }
+.buttons #btnRun { flex: 1 1 auto; }
+.buttons #btnBatch { flex: 1 1 100%; }
+#progLive.on { background: #10496a; border-color: var(--cyan); color: #f0fcff; }
 
-  .btns{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px 8px 6px}
-  .btn{
-    cursor:pointer;padding:5px 4px;font-size:11px;letter-spacing:.6px;color:#bfe6ff;text-align:center;
-    background:linear-gradient(180deg,rgba(26,86,164,.55),rgba(8,26,52,.65));
-    border:1px solid rgba(60,150,240,.4);border-radius:2px;transition:.15s;user-select:none
-  }
-  .btn:hover{color:#eafaff;border-color:#5cc8ff;box-shadow:0 0 10px rgba(60,190,255,.35) inset}
-  .btn.primary{color:#03121f;font-weight:700;background:linear-gradient(180deg,#63dcff,#1a9cda);border-color:#9ae9ff}
-  .btn.ghost{color:#8fb3d0}
-  .btn[disabled]{opacity:.45;cursor:not-allowed}
-  .note{font-size:9px;color:#4f7799;line-height:1.45;padding:0 9px 5px}
+/* ---------- 画布 ---------- */
+.canvaswrap { position: relative; }
+.mainwrap { height: min(56vh, 540px); }
+#mainCv {
+  display: block; width: 100%; height: 100%;
+  background: var(--plot); border: 1px solid var(--line); border-radius: 3px;
+}
+.plotbox { position: relative; height: 246px; }
+.plotbox canvas {
+  display: block; width: 100%; height: 100%;
+  background: var(--plot); border: 1px solid var(--line); border-radius: 3px;
+}
+.chartbox { position: relative; height: 190px; }
+.chartbox.tall { height: 232px; }
+.chartbox canvas {
+  display: block; width: 100%; height: 100%;
+  background: var(--plot); border: 1px solid var(--line); border-radius: 3px;
+}
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; padding: 9px 0 2px; color: #cfe6f7; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.hud {
+  position: absolute; left: 12px; top: 10px; display: flex; flex-direction: column; gap: 3px;
+  pointer-events: none; font-size: 12px; color: #a7cbe6; text-shadow: 0 1px 3px #000;
+}
+.hud b { color: #8fe8ff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hud .hl { display: flex; gap: 10px; }
+.hud .hl span { width: 74px; color: #7ea3c1; }
+.scenerow { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.scchip {
+  display: inline-flex; align-items: baseline; gap: 6px; font-size: 12.5px; color: #a7cbe6;
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: 3px; background: #08202f;
+}
+.scchip b { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 600; }
 
-  /* ================= right panels ================= */
-  .grow{flex:1}
-  .gauge-row{display:flex;align-items:center;gap:6px;padding:5px 8px 0}
-  .gwrap{position:relative;flex:0 0 88px;height:88px}
-  .gcenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;padding-top:2px}
-  .gcenter b{font-size:21px;line-height:1;color:#8df3ff;font-variant-numeric:tabular-nums;text-shadow:0 0 16px rgba(60,220,255,.8)}
-  .gcenter span{font-size:8.5px;color:#6d94b6;margin-top:2px;letter-spacing:.4px}
-  .gstats{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px 5px}
-  .gs{background:rgba(12,40,78,.5);border:1px solid var(--line-soft);padding:3px 5px}
-  .gs span{display:block;font-size:8.5px;color:#6389a9;letter-spacing:.2px}
-  .gs b{font-size:12px;color:#7fe6ff;font-variant-numeric:tabular-nums;font-weight:600}
-  .bars{flex:0 0 62px;display:flex;align-items:flex-end;gap:5px;padding:2px 9px 4px;border-top:1px solid var(--line-soft);margin-top:3px}
-  .bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:1px}
-  .bar .bw{position:relative;width:100%;height:34px;display:flex;align-items:flex-end;justify-content:center}
-  .bar .bw i{display:block;width:42%;min-height:2px;border-radius:1px 1px 0 0;
-    background:linear-gradient(180deg,#7ff2ff,#1c8fd8);box-shadow:0 0 10px rgba(60,190,255,.55)}
-  .bar .bv{font-size:9px;color:#8fd8ff;font-variant-numeric:tabular-nums}
-  .bar .bl{font-size:8.5px;color:#587e9e}
+/* ---------- 回放 ---------- */
+.replay-controls {
+  margin: 14px 0 4px; padding: 11px 13px; background: #09253a;
+  border: 1px solid var(--edge); border-radius: 4px;
+}
+.replay-controls label { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--text); }
+.replay-controls output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+.replay-controls .buttons { margin: 8px 0 0; }
+.replay-controls .buttons button { font-size: 13px; padding: 6px 10px; flex: 0 0 auto; }
+.progval { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.progval b { color: var(--cyan); font-size: 16px; }
+.pticks { display: flex; justify-content: space-between; margin-top: 2px; font-size: 11px; color: #6c8fab; font-variant-numeric: tabular-nums; }
 
-  .erows{flex:1;min-height:0;overflow-y:auto;padding:5px 9px 4px;display:flex;flex-direction:column;gap:5px}
-  .erow{display:grid;grid-template-columns:66px 1fr 52px;align-items:center;gap:6px;font-size:10.5px}
-  .erow .en{color:#8fb5d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ebar{height:6px;background:rgba(20,50,88,.9);position:relative;overflow:hidden;border:1px solid rgba(40,110,180,.25)}
-  .ebar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#1a86d8,#63e6ff);transition:width .25s}
-  .ebar i.g{background:linear-gradient(90deg,#12a97a,#38f0b4)}
-  .ebar i.o{background:linear-gradient(90deg,#c47a10,#ffc14d)}
-  .ebar i.r{background:linear-gradient(90deg,#b52536,#ff6a78)}
-  .ebar i.p{background:linear-gradient(90deg,#6b45c6,#c39bff)}
-  .erow .ev{text-align:right;color:#9fe8ff;font-variant-numeric:tabular-nums}
-  .ehead{font-size:9.5px;color:#547c9c;letter-spacing:.8px;margin:2px 0 -1px}
+/* ---------- 四联图 ---------- */
+.agent-plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.agent-plot { min-width: 0; padding: 10px 10px 8px; border: 1px solid var(--line); background: var(--plot); }
+.agent-plot h3 { margin: 0 0 8px; font-size: 13.5px; color: var(--text); display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.agent-plot h3 span { font-size: 11.5px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 
-  /* ================= 视图切换 ================= */
-  .vsw{display:flex;border:1px solid rgba(60,150,240,.4);border-radius:2px;overflow:hidden;margin-right:2px}
-  .vbtn{cursor:pointer;padding:5px 10px;font-size:11px;letter-spacing:.5px;color:#93bede;
-    background:linear-gradient(180deg,rgba(20,64,124,.55),rgba(8,24,48,.6));white-space:nowrap}
-  .vbtn+.vbtn{border-left:1px solid rgba(60,150,240,.25)}
-  .vbtn.on{color:#04121f;font-weight:700;background:linear-gradient(180deg,#66dcff,#1c9edd)}
+/* ---------- 右列指标 ---------- */
+.metric { padding: 9px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.metric strong { color: #80e7fa; font-variant-numeric: tabular-nums; }
+.gstats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.gs { background: #0a2036; border: 1px solid var(--line); border-radius: 3px; padding: 7px 9px; }
+.gs span { display: block; font-size: 11.5px; color: var(--muted); }
+.gs b { font-size: 16px; color: #80e7fa; font-variant-numeric: tabular-nums; font-weight: 600; }
+.gauge-row { display: flex; gap: 10px; align-items: center; padding: 4px 0 2px; }
+.gwrap { position: relative; flex: 0 0 108px; height: 108px; }
+#gaugeCv { display: block; width: 100%; height: 100%; }
+.gcenter { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.gcenter b { font-size: 24px; color: #8df3ff; font-variant-numeric: tabular-nums; line-height: 1; }
+.gcenter span { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.bars { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: flex-end; gap: 6px; height: 96px; }
+.bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; }
+.bar .bw { position: relative; width: 100%; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.bar .bw i { display: block; width: 60%; min-height: 2px; border-radius: 2px 2px 0 0; background: linear-gradient(180deg, #7ff2ff, #1c8fd8); }
+.bar .bv { font-size: 11px; color: #8fd8ff; font-variant-numeric: tabular-nums; }
+.bar .bl { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
 
-  /* ================= 图示视图 ================= */
-  .figview{
-    display:grid;grid-template-columns:272px minmax(0,1fr) 296px;
-    grid-template-rows:auto minmax(0,1fr) auto;
-    gap:8px;padding:8px;
-    overflow-y:auto;overflow-x:hidden;min-height:0;height:100%;
-  }
-  .figview::-webkit-scrollbar{width:6px}
-  .figview::-webkit-scrollbar-thumb{background:rgba(60,150,240,.45);border-radius:3px}
-  .figview aside.col{overflow-y:auto;overflow-x:hidden}
-  .figgrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0;min-height:0}
-  .figcard{min-width:0;min-height:0;display:flex;flex-direction:column}
-  .figcard .cwrap{flex:1;min-height:120px;position:relative}
-  .figgrid{grid-auto-rows:1fr}
-  .figcard .shot{padding:7px;background:radial-gradient(120% 90% at 50% 0,rgba(14,44,84,.75),rgba(3,10,20,.85))}
-  .figcard .shot img{display:block;margin:0 auto;width:auto;height:auto;max-width:100%;max-height:46vh;border:1px solid rgba(80,170,255,.28);background:#fff}
-  .fbody{padding:8px 10px 9px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;min-height:0}
-  .fgrp{}
-  .fgrp h4{margin:0 0 5px;font-size:11px;font-weight:600;color:#bfe3ff;letter-spacing:.4px;display:flex;align-items:center;gap:6px}
-  .fgrp h4 b{color:#5ee0ff;font-weight:700}
-  .fgrp p{margin:0;font-size:10.5px;line-height:1.75;color:#8fb5d4}
-  .fgrp p span{color:#cfe9ff}
-  .flg{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin-top:2px}
-  .flg span{display:flex;align-items:center;gap:5px;white-space:nowrap}
-  .flg i{display:inline-block;width:13px;height:3px;border-radius:1px}
-  .flg em{font-style:normal;font-size:10px;color:#93b8d6}
-  .klist{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:7px}
-  .klist li{position:relative;padding-left:12px;font-size:10.5px;line-height:1.7;color:#9dbfdb}
-  .klist li:before{content:"";position:absolute;left:0;top:6px;width:4px;height:4px;background:#37c9ff;box-shadow:0 0 6px rgba(60,200,255,.9)}
-  .klist li b{color:#d8f0ff;font-weight:600}
-  table.rt{width:100%;border-collapse:collapse;font-size:10.5px;font-variant-numeric:tabular-nums}
-  table.rt th{
-    text-align:left;font-weight:500;color:#8fb5d4;letter-spacing:.5px;font-size:10px;
-    padding:6px 8px;background:rgba(16,52,96,.55);border-bottom:1px solid rgba(60,150,240,.25);white-space:nowrap}
-  table.rt td{padding:6px 8px;color:#bcd9ef;border-bottom:1px solid rgba(46,140,255,.1);white-space:nowrap}
-  table.rt tr:hover td{background:rgba(30,90,160,.16)}
-  table.rt td b{color:#e7f6ff;font-weight:600}
-  table.rt td .st{display:inline-block;padding:1px 7px;border-radius:2px;font-size:9.5px;border:1px solid}
-  table.rt td .st.ok{color:#2ce4a4;border-color:rgba(44,228,164,.45);background:rgba(20,120,90,.18)}
-  table.rt td .st.warn{color:#ffc14d;border-color:rgba(255,193,77,.45);background:rgba(120,80,10,.18)}
-  .wide{grid-column:1/-1}
+.erows { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.erow { display: grid; grid-template-columns: 84px 1fr 54px; align-items: center; gap: 8px; font-size: 12.5px; }
+.erow .en { color: #a7cbe6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ebar { height: 7px; background: #102b42; border: 1px solid #16354e; border-radius: 4px; position: relative; overflow: hidden; }
+.ebar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #1689ba, var(--cyan)); transition: width .25s; }
+.ebar i.g { background: linear-gradient(90deg, #12a97a, #38f0b4); }
+.ebar i.o { background: linear-gradient(90deg, #c47a10, #ffc14d); }
+.ebar i.r { background: linear-gradient(90deg, #b52536, #ff6a78); }
+.ebar i.p { background: linear-gradient(90deg, #6b45c6, #c39bff); }
+.erow .ev { text-align: right; color: #9fe8ff; font-variant-numeric: tabular-nums; }
+.ehead { font-size: 11.5px; color: var(--muted); letter-spacing: .6px; margin: 4px 0 -2px; }
 
-  /* ================= 进度条 ================= */
-  .progrow{display:grid;grid-template-columns:92px minmax(0,1fr) 118px;align-items:center;gap:14px;padding:9px 12px 11px}
-  .progbtn{
-    cursor:pointer;text-align:center;padding:5px 6px;font-size:11px;letter-spacing:.4px;
-    color:#8fb5d4;border:1px solid rgba(60,150,240,.35);border-radius:2px;
-    background:linear-gradient(180deg,rgba(20,64,124,.5),rgba(8,24,48,.55));transition:.15s;white-space:nowrap
-  }
-  .progbtn:hover{color:#dcf3ff;border-color:rgba(90,190,255,.7)}
-  .progbtn.on{color:#04121f;font-weight:700;background:linear-gradient(180deg,#ffc14d,#e08b1c);border-color:#ffd27a;
-    box-shadow:0 0 12px rgba(255,180,60,.45)}
-  .pbar{position:relative;min-width:0}
-  .pbar input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;background:transparent;margin:0;cursor:pointer}
-  .pbar input[type=range]::-webkit-slider-runnable-track{
-    height:8px;border-radius:0;border:1px solid rgba(60,150,240,.45);
-    background:linear-gradient(90deg,rgba(45,170,255,.9) 0%,rgba(45,170,255,.9) var(--p,0%),rgba(16,44,80,.9) var(--p,0%),rgba(16,44,80,.9) 100%);
-    box-shadow:inset 0 0 6px rgba(0,0,0,.6)
-  }
-  .pbar input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none;width:12px;height:18px;margin-top:-6px;border-radius:2px;
-    background:linear-gradient(180deg,#eafaff,#5fd4ff);border:1px solid #9fe9ff;
-    box-shadow:0 0 10px rgba(70,200,255,.9);cursor:pointer
-  }
-  .pbar input[type=range]::-moz-range-track{height:8px;background:rgba(16,44,80,.9);border:1px solid rgba(60,150,240,.45)}
-  .pbar input[type=range]::-moz-range-thumb{width:12px;height:18px;border-radius:2px;background:#5fd4ff;border:1px solid #9fe9ff}
-  .pticks{display:flex;justify-content:space-between;margin-top:3px;font-size:9px;color:#527d9e;font-variant-numeric:tabular-nums}
-  .progval{text-align:right;font-size:11px;color:#7ea9c9;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .progval b{color:#8fe8ff;font-size:14px;font-weight:600}
+/* ---------- 表格 ---------- */
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 720px; }
+th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: #bcd8ea; background: #0a2840; font-weight: 500; }
+tbody tr:nth-child(even) { background: #0b213688; }
+tbody tr:hover { background: #0e2b4788; }
+td b { color: #e7f6ff; font-weight: 600; }
+td .st { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; border: 1px solid; }
+td .st.ok { color: #55d7b1; border-color: #2f8f74; background: #0d3a2e; }
+td .st.warn { color: var(--warning); border-color: #8a6a35; background: #3a2c14; }
+
+
+/* ---------- 实验参数控件 ---------- */
+.inline { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; color: #cfe6f7; margin: 12px 0; }
+.numin {
+  width: 96px; padding: 6px 9px; text-align: right; font: inherit; font-size: 13.5px;
+  border: 1px solid #28607b; border-radius: 4px; background: #061627; color: var(--cyan);
+  font-variant-numeric: tabular-nums;
+}
+.flab { display: block; font-size: 13.5px; color: #cfe6f7; margin-bottom: 6px; }
+.field2 { margin: 13px 0; }
+.sel {
+  width: 100%; padding: 7px 9px; font: inherit; font-size: 13.5px; color: var(--text);
+  border: 1px solid #28607b; border-radius: 4px; background: #061627; cursor: pointer;
+}
+.stepper { display: flex; gap: 6px; align-items: center; margin-bottom: 7px; }
+.stepper button { flex: 0 0 34px; padding: 5px 0; font-size: 15px; line-height: 1; }
+.stepper .numin { flex: 1; text-align: center; }
+.chk { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #cfe6f7; margin: 12px 0; cursor: pointer; }
+.chk input { accent-color: var(--cyan); width: 15px; height: 15px; }
+button.wide { width: 100%; margin-bottom: 4px; }
+.envbox { margin: 14px 0 0; border-top: 1px solid var(--line); padding-top: 10px; }
+.envbox summary {
+  cursor: pointer; font-size: 13px; color: #9fd6f0; list-style: none; padding: 4px 0;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.envbox summary::-webkit-details-marker { display: none; }
+.envbox summary::after { content: "▾"; color: var(--cyan); font-size: 11px; }
+.envbox[open] summary::after { content: "▴"; }
+
+/* ---------- 当前回合指标 ---------- */
+.mlist { display: block; }
+.mrow {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; color: #cfe6f7;
+}
+.mrow b { color: #80e7fa; font-variant-numeric: tabular-nums; font-weight: 600; }
+.cover { display: flex; align-items: center; gap: 9px; margin: 12px 0 4px; font-size: 13px; color: #cfe6f7; }
+.cbar { flex: 1; height: 8px; background: #0f2a42; border-radius: 5px; overflow: hidden; }
+.cbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #1e9ad0, var(--cyan)); transition: width .3s; }
+.cover b { color: #80e7fa; font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
+td.dim { color: #6c8fab; }
+
+/* ---------- 响应 ---------- */
+@media (max-width: 1400px) {
+  .layout { grid-template-columns: 265px minmax(480px, 1fr) 285px; gap: 14px; padding: 14px; }
+}
+@media (max-width: 1180px) {
+  .layout { grid-template-columns: 265px minmax(0, 1fr); }
+  .metrics { grid-column: 1 / 3; }
+  .bottom { grid-column: 1 / 3; }
+  .gstats { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 760px) {
+  .layout { display: block; padding: 10px; }
+  .card { margin-bottom: 12px; }
+  .agent-plots { grid-template-columns: 1fr; }
+  header { padding: 14px; }
+}
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="hdr">
-    <div class="hdr-left">
-      <div class="clock" id="clock">--:--:--</div>
-      <div class="clock-sub" id="clockSub">—</div>
+
+<header>
+  <div class="paper-heading">
+    <h1>ARBoids：自适应残差强化学习与 Boids 的多 USV 协同目标防御</h1>
+    <p>浏览器实时仿真实验台 · 静水 / 洋流双场景并行 · 21 项参数可调 · 进度条回放</p>
+  </div>
+  <div class="hdr-side">
+    <div class="seg" id="tabs">
+      <button class="tab" data-ctrl="Boids">BOIDS</button>
+      <button class="tab" data-ctrl="RL">RL</button>
+      <button class="tab" data-ctrl="Res">RES</button>
+      <button class="tab on" data-ctrl="AdaRes">ADARES</button>
     </div>
-    <div class="hdr-center">
-      <div class="deco"></div>
-      <h1>多 USV 协同目标防御仿真平台</h1>
-      <div class="deco" style="transform:scaleX(-1)"></div>
+    <span class="pill">控制器 <b id="ctrlTag">AdaRes</b></span>
+    <span class="pill"><i class="dot" id="runDot"></i><span id="runTxt">已暂停</span></span>
+    <span class="pill clock"><b id="clock">--:--:--</b><span id="clockSub">—</span></span>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ============ 左：参数 ============ -->
+  <aside class="card">
+    <h2>实验参数</h2>
+    <label class="inline"><span>随机种子</span><input id="seedInput" class="numin" type="number" min="1" max="999999" step="1" value="21001"></label>
+
+    <div class="field2"><span class="flab">策略</span>
+      <select id="ctrlSel" class="sel">
+        <option value="Boids">BOIDS（基线）</option>
+        <option value="RL">RL（纯策略网络）</option>
+        <option value="Res">RES（固定残差）</option>
+        <option value="AdaRes" selected>ADARES（自适应残差）</option>
+      </select>
     </div>
-    <div class="hdr-right">
-      <div class="vsw" id="vsw">
-        <div class="vbtn on" data-view="sim">实时仿真</div>
-        <div class="vbtn" data-view="fig">四图实时</div>
+
+    <div class="field2"><span class="flab">防守艇数量</span>
+      <div class="stepper">
+        <button id="defMinus" type="button">−</button>
+        <input id="defNum" class="numin" type="number" min="1" max="6" step="1" value="3">
+        <button id="defPlus" type="button">+</button>
       </div>
-      <div class="tabs" id="tabs">
-        <div class="tab" data-ctrl="Boids">BOIDS</div>
-        <div class="tab" data-ctrl="RL">RL</div>
-        <div class="tab" data-ctrl="Res">RES</div>
-        <div class="tab on" data-ctrl="AdaRes">ADARES</div>
-      </div>
-      <div class="runpill"><i class="dot" id="runDot"></i><span id="runTxt">已暂停</span></div>
+      <input id="defRange" type="range" min="1" max="6" step="1" value="3">
     </div>
-  </header>
 
-  <main class="main" id="viewSim">
-    <!-- ========== 左：参数 ========== -->
-    <aside class="col">
-      <div class="panel" style="flex:0 0 162px">
-        <div class="panel-h"><div class="tt"><i></i>场景与初始条件</div><div class="ht">TADGAME-2D</div></div>
-        <div class="scroll" id="p1"></div>
-      </div>
-      <div class="panel" style="flex:1 1 246px">
-        <div class="panel-h"><div class="tt"><i></i>Boids 集群与攻击者</div><div class="ht">BASELINE</div></div>
-        <div class="scroll" id="p2"></div>
-      </div>
-      <div class="panel" style="flex:0 0 252px">
-        <div class="panel-h"><div class="tt"><i></i>控制器与残差适配</div><div class="ht" id="ctrlTag">AdaRes</div></div>
-        <div class="scroll" id="p3"></div>
-        <div class="btns">
-          <div class="btn primary" id="btnRun">▶ 开始仿真</div>
-          <div class="btn" id="btnStep">⏭ 单步</div>
-          <div class="btn" id="btnReset">⟲ 重置回合</div>
-          <div class="btn ghost" id="btnDefault">↺ 默认参数</div>
-          <div class="btn" id="btnBatch" style="grid-column:1/3">⚡ 批量评估 50 回合（当前参数）</div>
-        </div>
-        <div class="note">环境复现自 ARBoids（RA-L 2026）2D 训练环境；仓库未附 .pth 权重，RL 分支为启发式代理。</div>
-      </div>
-    </aside>
-
-    <!-- ========== 中：主视图 ========== -->
-    <section class="col center">
-      <div class="panel">
-        <div class="panel-h">
-          <div class="tt"><i></i>多 USV 目标防御 · 实时态势</div>
-          <div class="ht">视野 ±<em id="scaleTxt">75</em> m · 决策周期 <em>0.20</em> s · 子步 <em>0.05</em> s</div>
-        </div>
-        <div class="cwrap">
-          <canvas id="mainCv"></canvas>
-          <div class="hud" id="hud"></div>
-          <div class="legend">
-            <span><i style="background:#37c9ff"></i>防御 USV</span>
-            <span><i style="background:#ff5468"></i>攻击 USV</span>
-            <span><i style="background:#26e0a6"></i>目标区</span>
-          </div>
-        </div>
-      </div>
-      <div class="row2">
-        <div class="panel">
-          <div class="panel-h"><div class="tt"><i></i>拦截几何与覆盖扇区</div><div class="ht">POLAR</div></div>
-          <div class="body"><div class="cwrap"><canvas id="radarCv"></canvas></div></div>
-        </div>
-        <div class="panel">
-          <div class="panel-h"><div class="tt"><i></i>距离与回合收益</div><div class="ht">0 → <em id="chartT">80</em> s</div></div>
-          <div class="body"><div class="cwrap"><canvas id="chartCv"></canvas></div></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========== 右：态势 ========== -->
-    <aside class="col">
-      <div class="panel" style="flex:0 0 150px">
-        <div class="panel-h"><div class="tt"><i></i>全局态势俯瞰</div><div class="ht">TOP VIEW</div></div>
-        <div class="body"><div class="cwrap"><canvas id="mapCv"></canvas></div></div>
-      </div>
-      <div class="panel" style="flex:0 0 208px">
-        <div class="panel-h"><div class="tt"><i></i>拦截效能</div><div class="ht">LIVE</div></div>
-        <div class="body">
-          <div class="gauge-row">
-            <div class="gwrap"><canvas id="gaugeCv"></canvas>
-              <div class="gcenter"><b id="effVal">0</b><span>效能指数</span></div>
-            </div>
-            <div class="gstats" id="gstats"></div>
-          </div>
-          <div class="bars" id="bars"></div>
-        </div>
-      </div>
-      <div class="panel grow">
-        <div class="panel-h"><div class="tt"><i></i>状态与批量评估</div><div class="ht" id="batchTag">待评估</div></div>
-        <div class="erows" id="evalRows"></div>
-      </div>
-    </aside>
-  </main>
-
-  <!-- ========== 视图二：实时图示（静水 / 洋流 四联图） ========== -->
-  <main class="figview" id="viewFig" hidden>
-    <div class="panel wide" style="padding:0">
-      <div class="panel-h">
-        <div class="tt"><i></i>回合进度 · 拖动查看任意时刻</div>
-        <div class="ht" id="progTag">实时</div>
-      </div>
-      <div class="progrow">
-        <div class="progbtn on" id="progLive">● 实时</div>
-        <div class="pbar">
-          <input type="range" id="progRange" min="0" max="80" step="0.1" value="0">
-          <div class="pticks" id="progTicks"></div>
-        </div>
-        <div class="progval"><b id="progVal">0.0</b> / <span id="progMax">80</span> s</div>
-      </div>
+    <div class="field"><label for="totalT"><span>任务时限</span><b id="v_totalT">80<em>s</em></b></label>
+      <input id="totalT" type="range" min="40" max="300" step="10" value="80">
     </div>
-    <aside class="col">
-      <div class="panel" style="flex:0 0 auto">
-        <div class="panel-h"><div class="tt"><i></i>双场景实时仿真</div><div class="ht">SCENARIO</div></div>
-        <div class="fbody">
-          <div class="fgrp">
-            <h4><b>A</b> 静水场景 · 无流场扰动</h4>
-            <p>攻击艇自目标正南 <span>60 m</span> 处北上，3 艘防御艇在目标区周围 8 m 展开并前出拦截；
-               拦截阈值 <span>5 m</span>，目标区 <span>30×30 m</span>。</p>
-          </div>
-          <div class="fgrp">
-            <h4><b>B</b> 洋流场景 · 均匀流场</h4>
-            <p>同一初始态势叠加指向右下的均匀洋流（约 <span>0.2 m/s</span>），
-               并保留水动力扰动噪声，用于对比流场对合围的影响。</p>
-          </div>
-          <div class="fgrp">
-            <h4><b>L</b> 图例</h4>
-            <div class="flg">
-              <span><i style="background:#4d9fd6"></i><em>防御艇 1</em></span>
-              <span><i style="background:#22c39a"></i><em>防御艇 2</em></span>
-              <span><i style="background:#e3ae3a"></i><em>防御艇 3</em></span>
-              <span><i style="background:#ff5468"></i><em>攻击艇</em></span>
-              <span><i style="background:#dc5a40"></i><em>目标区域</em></span>
-              <span><i style="background:#22c39a"></i><em>合围点</em></span>
-              <span><i style="background:#becddc"></i><em>拦截阈值</em></span>
-              <span><i style="background:#96b4cd"></i><em>洋流方向</em></span>
-            </div>
-          </div>
-          <div class="fgrp">
-            <h4><b>R</b> 实时联动</h4>
-            <p>四张图均由下方同一套参数驱动，随左侧滑块与控制器页签即时变化；
-               使用与实时仿真相同的动力学、Boids 基策略与残差控制器。</p>
-          </div>
-          <div class="fgrp" style="flex-direction:row;gap:6px">
-            <div class="btn primary" id="figRun" style="flex:1;text-align:center">▶ 开始</div>
-            <div class="btn" id="figReset" style="flex:1;text-align:center">⟲ 重置</div>
-          </div>
-          <div class="btn" id="toSim" style="text-align:center">◀ 返回实时仿真</div>
-        </div>
-      </div>
-    </aside>
 
-    <div class="figgrid">
-      <div class="panel figcard">
-        <div class="panel-h"><div class="tt"><i></i>(a) 静水场景 · 协同拦截</div><div class="ht" id="scHeadA">t 0.0 s</div></div>
-        <div class="cwrap"><canvas id="scTrackA"></canvas></div>
-      </div>
-      <div class="panel figcard">
-        <div class="panel-h"><div class="tt"><i></i>(b) 静水场景 · 艇间距离</div><div class="ht" id="scHeadB">t 0.0 s</div></div>
-        <div class="cwrap"><canvas id="scDistA"></canvas></div>
-      </div>
-      <div class="panel figcard">
-        <div class="panel-h"><div class="tt"><i></i>(c) 洋流场景 · 协同拦截</div><div class="ht" id="scHeadC">t 0.0 s</div></div>
-        <div class="cwrap"><canvas id="scTrackC"></canvas></div>
-      </div>
-      <div class="panel figcard">
-        <div class="panel-h"><div class="tt"><i></i>(d) 洋流场景 · 艇间距离</div><div class="ht" id="scHeadD">t 0.0 s</div></div>
-        <div class="cwrap"><canvas id="scDistC"></canvas></div>
+    <div class="field"><label for="demoHz"><span>演示速度（步/秒上限）</span><b id="v_demoHz">10</b></label>
+      <input id="demoHz" type="range" min="1" max="20" step="1" value="10">
+    </div>
+
+    <div class="field2"><span class="flab">数据来源</span>
+      <select id="dataSrc" class="sel">
+        <option value="live">实时仿真（浏览器推演）</option>
+        <option value="replay">录制回放（本次轨迹）</option>
+      </select>
+    </div>
+    <p class="note">选「录制回放」后，主态势与四张图停在进度条所在时刻，可逐帧回看；切回实时即继续推演。</p>
+
+    <label class="chk"><input id="autoRerun" type="checkbox" checked> 修改参数后自动重新运行</label>
+
+    <div class="buttons">
+      <button id="btnRun" class="primary">应用并运行</button>
+      <button id="btnDefault">默认参数</button>
+    </div>
+    <div class="buttons">
+      <button id="btnPause">暂停</button>
+      <button id="btnResume">继续</button>
+      <button id="btnStop">停止</button>
+      <button id="btnStep">单步</button>
+    </div>
+    <button id="btnBatch" class="wide">⚡ 批量评估 50 回合</button>
+
+    <details class="envbox">
+      <summary>仿真环境参数（18 项）</summary>
+      <div id="p1"></div>
+      <div id="p2"></div>
+      <div id="p3"></div>
+    </details>
+    <p class="note">环境复现自 ARBoids（RA-L 2026）二维目标防御环境；仓库未附 .pth 权重，RL 分支为浏览器端启发式代理。</p>
+  </aside>
+
+  <!-- ============ 中：主态势 + 四联实时图 ============ -->
+  <section class="card">
+    <h2>多 USV 目标防御 · 实时态势
+      <span class="tagline">视野 ±<em id="scaleTxt">75</em> m · 决策 0.2 s · 子步 0.05 s</span>
+    </h2>
+    <div class="canvaswrap mainwrap">
+      <canvas id="mainCv"></canvas>
+      <div class="hud" id="hud"></div>
+    </div>
+    <div class="legend">
+      <span><i style="background:#37c9ff"></i>防御 USV</span>
+      <span><i style="background:#ff5468"></i>攻击 USV</span>
+      <span><i style="background:#26e0a6"></i>目标区</span>
+      <span><i style="background:#ffb038"></i>预测拦截点</span>
+      <span><i style="background:#becddc"></i>拦截阈值</span>
+    </div>
+
+    <div class="scenerow">
+      <span class="scchip">静水 · 已用 <b id="scT1">0.0 s</b> · 最近 <b id="scD1">—</b></span>
+      <span class="scchip">洋流 · 已用 <b id="scT2">0.0 s</b> · 最近 <b id="scD2">—</b></span>
+    </div>
+
+    <div class="replay-controls">
+      <label>回合进度 · 拖动查看任意时刻<output id="progTag">实时</output></label>
+      <input type="range" id="progRange" min="0" max="80" step="0.1" value="0">
+      <div class="pticks" id="progTicks"></div>
+      <div class="buttons">
+        <button id="progLive" class="primary on">● 实时</button>
+        <button id="figRun">播放 / 暂停</button>
+        <button id="figReset">重置场景</button>
+        <span class="progval"><b id="progVal">0.0</b> / <span id="progMax">80</span> s</span>
       </div>
     </div>
 
-    <aside class="col">
-      <div class="panel" style="flex:0 0 auto">
-        <div class="panel-h"><div class="tt"><i></i>本回合实时读数</div><div class="ht" id="scTag">LIVE</div></div>
-        <div class="fbody" style="padding:6px 8px 8px">
-          <table class="rt">
-            <thead><tr><th>场景</th><th>用时</th><th>最近距离</th><th>判定</th></tr></thead>
-            <tbody>
-              <tr><td><b>静水</b></td><td id="scT1">0.0 s</td><td id="scD1">—</td><td id="scS1">进行中</td></tr>
-              <tr><td><b>洋流</b></td><td id="scT2">0.0 s</td><td id="scD2">—</td><td id="scS2">进行中</td></tr>
-            </tbody>
-          </table>
-        </div>
+    <div class="agent-plots">
+      <div class="agent-plot">
+        <h3>(a) 静水场景 · 协同拦截 <span id="scHeadA">t 0.0 s</span></h3>
+        <div class="plotbox"><canvas id="scTrackA"></canvas></div>
       </div>
-      <div class="panel grow">
-        <div class="panel-h"><div class="tt"><i></i>对照要点</div><div class="ht">READING</div></div>
-        <div class="fbody">
-          <ul class="klist">
-            <li>(a)(c) 看航迹：绿圈标出<b>全程最近接近点</b>，即合围发生的位置。</li>
-            <li>(b)(d) 看收敛：三条曲线任一跌破灰虚线 <b>5 m</b> 即达成拦截。</li>
-            <li>静水场景航迹更紧凑；洋流场景整条航迹被整体推向<b>右下方</b>。</li>
-            <li>把左上「控制器」切到 <b>AdaRes / Res / RL</b>，可对比同一场景下三条曲线的收敛速度。</li>
-          </ul>
-        </div>
+      <div class="agent-plot">
+        <h3>(b) 静水场景 · 艇间间距 <span id="scHeadB">t 0.0 s</span></h3>
+        <div class="plotbox"><canvas id="scDistA"></canvas></div>
       </div>
-    </aside>
-
-    <div class="panel wide">
-      <div class="panel-h"><div class="tt"><i></i>双场景运行记录</div><div class="ht">日志 · 当前参数</div></div>
-      <div style="padding:6px 8px 8px">
-        <table class="rt">
-          <thead><tr><th>编号</th><th>场景</th><th>水域条件</th><th>初始态势</th><th>已用时间</th><th>最小接近距离</th><th>判定</th></tr></thead>
-          <tbody>
-            <tr><td><b>RUN-01</b></td><td>静水</td><td>无流场</td><td>攻击艇正南 60 m 北上</td><td id="rtT1">0.0 s</td><td id="rtD1">—</td><td id="rtS1"><span class="st warn">进行中</span></td></tr>
-            <tr><td><b>RUN-02</b></td><td>洋流</td><td>均匀流 0.2 m/s（右下）</td><td>同上 + 流场与水动力噪声</td><td id="rtT2">0.0 s</td><td id="rtD2">—</td><td id="rtS2"><span class="st warn">进行中</span></td></tr>
-          </tbody>
-        </table>
+      <div class="agent-plot">
+        <h3>(c) 洋流场景 · 协同拦截 <span id="scHeadC">t 0.0 s</span></h3>
+        <div class="plotbox"><canvas id="scTrackC"></canvas></div>
+      </div>
+      <div class="agent-plot">
+        <h3>(d) 洋流场景 · 艇间间距 <span id="scHeadD">t 0.0 s</span></h3>
+        <div class="plotbox"><canvas id="scDistC"></canvas></div>
       </div>
     </div>
-  </main>
+  </section>
+
+  <!-- ============ 右：指标 ============ -->
+  <aside class="card metrics">
+    <h2>当前回合 <span class="tagline" id="scTag">LIVE</span></h2>
+    <div class="mlist" id="gstats"></div>
+    <div class="cover">
+      <span>拦截比例</span>
+      <div class="cbar"><i id="covFill"></i></div>
+      <b id="covTxt">0%</b>
+    </div>
+
+    <div class="gauge-row">
+      <div class="gwrap"><canvas id="gaugeCv"></canvas></div>
+      <div class="bars" id="bars"></div>
+    </div>
+    <h3 class="smalltitle">距离与回合收益 <span class="tagline">0 – <em id="chartT">80</em> s</span></h3>
+    <div class="chartbox"><canvas id="chartCv"></canvas></div>
+    <h3 class="smalltitle">拦截几何 / 覆盖扇区</h3>
+    <div class="chartbox tall"><canvas id="radarCv"></canvas></div>
+    <h3 class="smalltitle">全局态势俯瞰</h3>
+    <div class="chartbox"><canvas id="mapCv"></canvas></div>
+    <h3 class="smalltitle">状态与批量评估 <span class="tagline" id="batchTag">待评估</span></h3>
+    <div class="erows" id="evalRows"></div>
+  </aside>
+
+  <!-- ============ 底：运行记录 ============ -->
+  <section class="card bottom">
+    <h2>最近完成的参数运行</h2>
+    <p class="note" style="margin:2px 0 9px">这里列出本次打开网页后运行完成的回合。</p>
+    <div class="tablewrap">
+    <table>
+      <thead><tr><th>种子</th><th>场景</th><th>策略</th><th>结果</th><th>用时</th><th>步数</th><th>最近距离</th><th>数据</th></tr></thead>
+      <tbody id="runRows"><tr><td class="dim" colspan="8">暂无记录 — 点「应用并运行」开始一个回合</td></tr></tbody>
+    </table>
+    </div>
+  </section>
+
+</main>
 </div>
 
 <script>
@@ -480,9 +473,13 @@
    对应 train/envs/TADgame.py + train/envs/modules.py
    ========================================================= */
 const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+/* 可复现随机数（实验参数：随机种子） */
+let RSEED=21001, RS=21001;
+function seedRand(s){ RSEED=Math.max(1,Math.round(+s)||1); RS=RSEED>>>0; }
+function rand(){ RS=(RS*1664525+1013904223)>>>0; return RS/4294967296; }
 const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
-const rnd=(a,b)=>a+Math.random()*(b-a);
-function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();
+const rnd=(a,b)=>a+rand()*(b-a);
+function gauss(){let u=0,v=0;while(!u)u=rand();while(!v)v=rand();
   return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
 const fmt=(v,d=1)=>(isFinite(v)?v.toFixed(d):'--');
 
@@ -492,7 +489,7 @@ const DEF={
   neighborR:15, kAtt:0.5, kSep:10, kAli:0.1, kCoh:0.1, sepGap:3.5,
   agility:2.0, kRep:3000, repR:50, curStd:0.2,
   residualGain:0.35, alphaMin:0.15, alphaMax:0.55, adapterSharp:3.0,
-  controller:'AdaRes', speedMul:1
+  controller:'AdaRes', speedMul:2
 };
 const P=Object.assign({},DEF);
 const ACTION_T=0.2, SUB_DT=0.05, N_SUB=4;
@@ -782,6 +779,7 @@ function envStep(){
     else S.timeouts++;
     S.minDists.push(S.minDefAtt);
     if(!S.quiet) syncStats();
+    if(!S.batch) logRun();
   }
   updateMetrics();
 }
@@ -1150,17 +1148,59 @@ function drawGauge(){
     ctx.lineTo(cx+Math.cos(a)*(r-7),cy+Math.sin(a)*(r-7));
     ctx.strokeStyle='rgba(90,190,255,.4)';ctx.lineWidth=1;ctx.stroke();
   }
+  // 中心数值
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#8df3ff';
+  ctx.font='700 '+Math.round(Math.min(w,h)*0.27)+'px "Microsoft YaHei",sans-serif';
+  ctx.fillText(M.eff.toFixed(0),cx,cy-4);
+  ctx.fillStyle='#9db8ce';
+  ctx.font='11px "Microsoft YaHei",sans-serif';
+  ctx.fillText('拦截效能',cx,cy+Math.min(w,h)*0.19);
 }
 
 /* ---------------- 统计块 / 柱状 / 评估行 ---------------- */
 function syncStats(){
-  const gs=document.getElementById('gstats');
+  const el=document.getElementById('gstats');
+  if(!el) return;
   const sr=S.episodes?S.wins/S.episodes:0;
-  gs.innerHTML=
-    `<div class="gs"><span>回合</span><b>${S.episodes}</b></div>`+
-    `<div class="gs"><span>成功率</span><b>${(sr*100).toFixed(0)}%</b></div>`+
-    `<div class="gs"><span>拦截用时</span><b>${S.interceptTimes.length?fmt(S.interceptTimes[S.interceptTimes.length-1]):'--'}</b></div>`+
-    `<div class="gs"><span>最近拦截</span><b>${isFinite(S.minDefAtt)?fmt(S.minDefAtt):'--'}</b></div>`;
+  const rows=[
+    ['任务时间', fmt(S.t)+' / '+P.totalT+' s'],
+    ['任务步数', Math.round(S.t/ACTION_T)+' / '+Math.round(P.totalT/ACTION_T)],
+    ['拦截成功', S.wins+' / '+S.episodes],
+    ['成功率', (sr*100).toFixed(2)+'%'],
+    ['覆盖目标（防御艇）', S.defenders.length],
+    ['最近拦截距离', isFinite(S.minDefAtt)?fmt(S.minDefAtt):'—'],
+    ['平均艇速', fmt(M.meanSpeed)],
+    ['平均适配 α', M.meanAlpha.toFixed(3)],
+    ['累计团队奖励', S.reward.toFixed(2)],
+  ];
+  el.innerHTML=rows.map(r=>`<div class="mrow"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  const f=document.getElementById('covFill'), t=document.getElementById('covTxt');
+  const pct=Math.round(clamp(sr,0,1)*100);
+  if(f) f.style.width=pct+'%';
+  if(t) t.textContent=pct+'%';
+}
+
+/* 最近完成的参数运行（每次回合结束追加一行） */
+const RUNLOG=[];
+function logRun(){
+  let scene='主视角';
+  try{
+    if(S===SCN.calm) scene='静水';
+    else if(S===SCN.flow) scene='洋流';
+  }catch(e){}
+  RUNLOG.unshift({seed:RSEED,scene:scene,ctrl:P.controller,res:S.doneTxt,
+    t:S.t,steps:Math.round(S.t/ACTION_T),dist:S.minDefAtt});
+  while(RUNLOG.length>12) RUNLOG.pop();
+  const tb=document.getElementById('runRows');
+  if(!tb) return;
+  tb.innerHTML=RUNLOG.map(r=>{
+    const ok=/成功/.test(r.res)&&!/突破/.test(r.res);
+    return `<tr><td><b>${r.seed}</b></td><td>${r.scene}</td><td>${r.ctrl}</td>`+
+      `<td><span class="st ${ok?'ok':'warn'}">${r.res}</span></td>`+
+      `<td>${fmt(r.t)} s</td><td>${r.steps}</td>`+
+      `<td>${isFinite(r.dist)?fmt(r.dist)+' m':'—'}</td><td>实时推演</td></tr>`;
+  }).join('');
 }
 
 function buildBars(){
@@ -1233,12 +1273,10 @@ function updateHUD(){
 
 /* ---------------- 参数面板 ---------------- */
 const GROUP1=[
-  {k:'defenderNum',n:'防御艇数量',min:1,max:6,step:1,u:'艘',re:1},
   {k:'targetR',n:'目标区半径',min:5,max:30,step:1,u:'m'},
   {k:'sensingR',n:'感知半径',min:30,max:100,step:5,u:'m'},
   {k:'defendR',n:'拦截判定半径',min:2,max:12,step:.5,u:'m'},
   {k:'collisionR',n:'碰撞半径',min:2,max:12,step:.5,u:'m'},
-  {k:'totalT',n:'回合时长',min:40,max:150,step:10,u:'s'},
 ];
 const GROUP2=[
   {k:'neighborR',n:'邻居半径',min:5,max:40,step:1,u:'m'},
@@ -1257,20 +1295,18 @@ const GROUP3=[
   {k:'alphaMin',n:'适配器 α 下界',min:0,max:1,step:.05,u:''},
   {k:'alphaMax',n:'适配器 α 上界',min:0,max:1,step:.05,u:''},
   {k:'adapterSharp',n:'适配器灵敏度',min:.5,max:8,step:.5,u:''},
-  {k:'speedMul',n:'仿真倍速',min:.25,max:4,step:.25,u:'×'},
 ];
 
 function sliderRow(it){
   const v=P[it.k];
-  return `<div class="srow">
-    <span class="slabel" title="${it.n}">${it.n}</span>
-    <input type="range" data-k="${it.k}" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}">
-    <span class="sval" id="v_${it.k}">${v}<em>${it.u||''}</em></span>
+  return `<div class="field">
+    <label for="sl_${it.k}"><span>${it.n}</span><b id="v_${it.k}">${v}<em>${it.u||''}</em></b></label>
+    <input type="range" id="sl_${it.k}" data-k="${it.k}" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}">
   </div>`;
 }
 function mountPanel(id,items,title){
   const el=document.getElementById(id);
-  el.innerHTML=(title?`<div class="grp-t">${title}</div>`:'')+items.map(sliderRow).join('');
+  el.innerHTML=(title?`<h3 class="smalltitle">${title}</h3>`:'')+items.map(sliderRow).join('');
   el.querySelectorAll('input[type=range]').forEach(inp=>{
     paint(inp);
     inp.addEventListener('input',()=>{
@@ -1280,7 +1316,7 @@ function mountPanel(id,items,title){
       const it=items.find(x=>x.k===k);
       lab.innerHTML=P[k]+`<em>${it&&it.u||''}</em>`;
       paint(inp);
-      if(it&&it.re){ resetEpisode(); resetScenes(); progressUI(); sceneReadouts(); }
+      if((it&&it.re)||AUTORERUN){ resetEpisode(); resetScenes(); progressUI(); sceneReadouts(); }
       updateMetrics();
     });
   });
@@ -1344,6 +1380,7 @@ function stepScene(st){
 }
 /* 进度条 / 回放 */
 const SCR={on:false,t:0};
+let AUTORERUN=true;
 function frameIdx(st){
   if(!SCR.on) return st.frames.length-1;
   return clamp(Math.round(SCR.t/ACTION_T),0,st.frames.length-1);
@@ -1643,28 +1680,25 @@ function progressUI(){
 let last=performance.now(), acc=0, sacc=0, frame=0;
 function loop(ts){
   const dt=Math.min(0.1,(ts-last)/1000); last=ts;
-  const simView=!document.getElementById('viewSim').hidden;
-  if(!simView){
-    // 图示视图：两个场景并行推进（回放时不推进）
-    if(S.running&&!S.batch&&!SCR.on){
-      sacc+=dt*P.speedMul;
-      let g=0;
-      while(sacc>=ACTION_T&&g++<12){ stepScene(SCN.calm); stepScene(SCN.flow); sacc-=ACTION_T; }
-    }
-    drawSceneTrack('scTrackA',SCN.calm,false,frameIdx(SCN.calm));
-    drawSceneDist('scDistA',SCN.calm,frameIdx(SCN.calm));
-    drawSceneTrack('scTrackC',SCN.flow,true,frameIdx(SCN.flow));
-    drawSceneDist('scDistC',SCN.flow,frameIdx(SCN.flow));
-    if((frame++&3)===0) sceneReadouts();
-    requestAnimationFrame(loop); return;
-  }
-  if(S.running&&!S.done&&!S.batch){
+  if(S.running&&!S.done&&!S.batch&&!SCR.on){
     acc+=dt*P.speedMul;
     let guard=0;
     while(acc>=ACTION_T&&guard++<12&&!S.done){ envStep(); acc-=ACTION_T; }
   }
+  // 静水 / 洋流两个场景与主仿真并行推进（回放时冻结）
+  if(S.running&&!S.batch&&!SCR.on){
+    sacc+=dt*P.speedMul;
+    let g2=0;
+    while(sacc>=ACTION_T&&g2++<12){ stepScene(SCN.calm); stepScene(SCN.flow); sacc-=ACTION_T; }
+  }
   drawMain(); drawRadar(); drawChart(); drawMap(); drawGauge();
-  if((frame++&3)===0){ updateHUD(); updateBars(); evalRows(); }
+  drawSceneTrack('scTrackA',SCN.calm,false,frameIdx(SCN.calm));
+  drawSceneDist('scDistA',SCN.calm,frameIdx(SCN.calm));
+  drawSceneTrack('scTrackC',SCN.flow,true,frameIdx(SCN.flow));
+  drawSceneDist('scDistC',SCN.flow,frameIdx(SCN.flow));
+  progressUI();
+  if((frame++&3)===0){ updateHUD(); updateBars(); evalRows(); sceneReadouts(); }
+  if((frame&7)===0) syncStats();
   requestAnimationFrame(loop);
 }
 
@@ -1683,17 +1717,21 @@ function bindUI(){
       t.classList.add('on');
       P.controller=t.dataset.ctrl;
       document.getElementById('ctrlTag').textContent=P.controller;
+      const cs=document.getElementById('ctrlSel'); if(cs) cs.value=P.controller;
     });
   });
   document.getElementById('btnRun').addEventListener('click',()=>{
     if(S.done) resetEpisode();
-    setRunning(!S.running);
+    if(SCN.calm.done||SCN.flow.done) resetScenes();
+    SCR.on=false; SCR.t=0;
+    setRunning(true); progressUI(); sceneReadouts();
   });
   document.getElementById('btnStep').addEventListener('click',()=>{
     if(S.done) resetEpisode();
     envStep();
   });
-  document.getElementById('btnReset').addEventListener('click',()=>{
+  const _btnReset=document.getElementById('btnReset');
+  if(_btnReset) _btnReset.addEventListener('click',()=>{
     resetEpisode(); setRunning(false);
   });
   document.getElementById('btnDefault').addEventListener('click',()=>{
@@ -1703,28 +1741,20 @@ function bindUI(){
     mountPanel('p3',GROUP3,'策略混合');
     document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.toggle('on',x.dataset.ctrl===P.controller));
     document.getElementById('ctrlTag').textContent=P.controller;
+    const _dn=document.getElementById('defNum'), _dr=document.getElementById('defRange');
+    if(_dn) _dn.value=P.defenderNum;
+    if(_dr) _dr.value=P.defenderNum;
+    const _tt=document.getElementById('totalT'), _ttl=document.getElementById('v_totalT');
+    if(_tt) _tt.value=P.totalT;
+    if(_ttl) _ttl.innerHTML=P.totalT+'<em>s</em>';
+    const _hz=Math.round(P.speedMul/ACTION_T);
+    const _hzI=document.getElementById('demoHz'), _hzL=document.getElementById('v_demoHz');
+    if(_hzI) _hzI.value=_hz;
+    if(_hzL) _hzL.textContent=_hz;
+    const _cs=document.getElementById('ctrlSel'); if(_cs) _cs.value=P.controller;
     resetEpisode(); setRunning(false);
   });
   document.getElementById('btnBatch').addEventListener('click',runBatch);
-  document.querySelectorAll('#vsw .vbtn').forEach(b=>{
-    b.addEventListener('click',()=>{
-      document.querySelectorAll('#vsw .vbtn').forEach(x=>x.classList.remove('on'));
-      b.classList.add('on');
-      const fig=b.dataset.view==='fig';
-      document.getElementById('viewSim').hidden=fig;
-      document.getElementById('viewFig').hidden=!fig;
-      if(fig){
-        if(!SCR.on&&(SCN.calm.done||SCN.flow.done)&&!S.batch) resetScenes();
-        if(!S.running) setRunning(true);
-        progressUI(); sceneReadouts();
-      }
-    });
-  });
-  document.getElementById('toSim').addEventListener('click',()=>{
-    document.querySelectorAll('#vsw .vbtn').forEach(x=>x.classList.toggle('on',x.dataset.view==='sim'));
-    document.getElementById('viewSim').hidden=false;
-    document.getElementById('viewFig').hidden=true;
-  });
   document.getElementById('figRun').addEventListener('click',()=>{
     if(SCN.calm.done||SCN.flow.done) resetScenes();
     setRunning(!S.running);
@@ -1755,6 +1785,77 @@ function bindUI(){
   window.addEventListener('keydown',e=>{
     if(e.code==='Space'){e.preventDefault();setRunning(!S.running);}
   });
+}
+
+function bindExperiment(){
+  const sel=document.getElementById('ctrlSel');
+  const tabs=[...document.querySelectorAll('#tabs .tab')];
+  const syncCtrl=code=>{
+    P.controller=code;
+    if(sel) sel.value=code;
+    document.getElementById('ctrlTag').textContent=code;
+    tabs.forEach(t=>t.classList.toggle('on',t.dataset.ctrl===code));
+  };
+  if(sel) sel.addEventListener('change',()=>syncCtrl(sel.value));
+
+  const sn=document.getElementById('seedInput');
+  if(sn){
+    sn.value=RSEED;
+    sn.addEventListener('change',()=>{ seedRand(sn.value); resetEpisode(); resetScenes(); setRunning(true); progressUI(); sceneReadouts(); });
+  }
+
+  const dm=document.getElementById('defMinus'), dp=document.getElementById('defPlus');
+  const dn=document.getElementById('defNum'), dr=document.getElementById('defRange');
+  const setDef=v=>{
+    v=clamp(Math.round(v),1,6); P.defenderNum=v;
+    if(dn) dn.value=v;
+    if(dr) dr.value=v;
+    const lab=document.getElementById('v_defenderNum'); if(lab) lab.innerHTML=v+'<em>艘</em>';
+    resetEpisode(); resetScenes(); setRunning(true); progressUI(); sceneReadouts();
+  };
+  if(dm) dm.addEventListener('click',()=>setDef(P.defenderNum-1));
+  if(dp) dp.addEventListener('click',()=>setDef(P.defenderNum+1));
+  if(dn) dn.addEventListener('change',()=>setDef(+dn.value));
+  if(dr) dr.addEventListener('input',()=>setDef(+dr.value));
+
+  const tt=document.getElementById('totalT');
+  if(tt){
+    tt.value=P.totalT;
+    tt.addEventListener('input',()=>{
+      P.totalT=+tt.value;
+      const lab=document.getElementById('v_totalT'); if(lab) lab.innerHTML=P.totalT+'<em>s</em>';
+      if(AUTORERUN){ resetEpisode(); resetScenes(); }
+      progressUI();
+    });
+  }
+
+  const hz=document.getElementById('demoHz');
+  if(hz){
+    hz.value=Math.round(P.speedMul/ACTION_T);
+    const lab=document.getElementById('v_demoHz'); if(lab) lab.textContent=hz.value;
+    hz.addEventListener('input',()=>{
+      P.speedMul=clamp(+hz.value,1,20)*ACTION_T;
+      if(lab) lab.textContent=hz.value;
+    });
+  }
+
+  const dsv=document.getElementById('dataSrc');
+  if(dsv) dsv.addEventListener('change',()=>{
+    if(dsv.value==='replay'){ SCR.on=true; SCR.t=0; setRunning(false); }
+    else { SCR.on=false; SCR.t=0; setRunning(true); }
+    progressUI(); sceneReadouts();
+  });
+
+  const ar=document.getElementById('autoRerun');
+  if(ar){ ar.checked=AUTORERUN; ar.addEventListener('change',()=>{ AUTORERUN=ar.checked; }); }
+
+  const bp=document.getElementById('btnPause'), br=document.getElementById('btnResume'), bs=document.getElementById('btnStop');
+  if(bp) bp.addEventListener('click',()=>setRunning(false));
+  if(br) br.addEventListener('click',()=>{ if(S.done) resetEpisode(); setRunning(true); });
+  if(bs) bs.addEventListener('click',()=>{ resetEpisode(); resetScenes(); setRunning(false); progressUI(); sceneReadouts(); });
+
+  syncCtrl(P.controller);
+  document.getElementById('dataSrc').value=SCR.on?'replay':'live';
 }
 
 async function runBatch(){
@@ -1795,10 +1896,11 @@ async function runBatch(){
 }
 
 /* ---------------- 启动 ---------------- */
-mountPanel('p1',GROUP1);
-mountPanel('p2',GROUP2);
-mountPanel('p3',GROUP3);
+mountPanel('p1',GROUP1,'环境尺度');
+mountPanel('p2',GROUP2,'集群 / 对抗');
+mountPanel('p3',GROUP3,'策略混合');
 bindUI();
+bindExperiment();
 resetEpisode();
 setRunning(true);
 updateClock(); setInterval(updateClock,1000);
@@ -1806,3 +1908,4 @@ requestAnimationFrame(loop);
 </script>
 </body>
 </html>
+
