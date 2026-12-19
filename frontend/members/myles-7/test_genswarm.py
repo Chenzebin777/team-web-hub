@@ -30,9 +30,9 @@ def check_principle(page):
     page.wait_for_function("paper.open && el('fn').textContent.length > 0")
     assert page.evaluate("el('paperAgent').value===String(selected)")
     page.locator("#paperAgent").select_option("1")
-    for i in range(4):
+    for i in range(page.locator("#bigGraph button").count()):
         page.locator("#bigGraph button").nth(i).click()
-        page.wait_for_function("""i=>skillIndex===i && el('fn').textContent===skillsByScene[key].signatures[i]
+        page.wait_for_function("""i=>skill===paths[key].flat()[i] && el('fn').textContent===skillData(world,selected,skill).fn
            && el('equation').textContent===el('formula').textContent
            && el('currentLaw').textContent.includes('02')""",arg=i)
         assert page.evaluate("paper.scrollWidth<=paper.clientWidth && !el('equation').textContent.includes('NaN')")
@@ -45,9 +45,9 @@ def check_principle(page):
     assert page.locator("#context").text_content() == clock
     page.keyboard.press("Escape")
     page.locator("#miniGraph button").nth(2).click()
-    page.wait_for_function("skillIndex===2 && el('law').textContent==='最小净间距'")
-    assert page.evaluate("el('film').width>0 && el('sequence').width>0")
-    page.locator("#method").click()
+    page.wait_for_function("skill===paths[key].flat()[2] && el('guides').checked")
+    assert page.evaluate("el('diagram').width>0 && el('sequence').width>0")
+    page.locator("#detail").click()
     page.locator("#dismiss").click()
     assert page.evaluate("!paper.open && !playing")
 
@@ -66,7 +66,7 @@ def check_scene(page, key):
     page.locator("#agent").select_option("2")
     assert page.evaluate("selected") == 2
     if key == "shaping":
-        for shape in range(4):
+        for shape in range(6):
             page.locator("#shape").select_option(str(shape))
             assert page.evaluate("new Set(world.robots.map(r=>r.goal.join())).size===world.p.count")
     if key == "encircling":
@@ -83,6 +83,18 @@ def check_scene(page, key):
         page.wait_for_timeout(100)
         assert page.evaluate("el('formula').textContent.includes(fixed(Math.abs(distance(world.robots[selected].pos,world.target)-world.p.radius)))")
     check_principle(page)
+    before=page.evaluate("world.t")
+    page.locator("#oneStep").click()
+    assert abs(page.evaluate("world.t")-before-1/60)<1e-8
+    page.locator("#plus").click()
+    assert page.evaluate("camera.z>1")
+    page.locator("#follow").click()
+    assert page.evaluate("camera.follow")
+    page.locator("#zoom").click()
+    assert page.evaluate("!camera.follow && camera.z===1")
+    page.locator("#collapse").click()
+    assert not page.locator("#controls").is_visible()
+    page.locator("#collapse").click()
     count = page.evaluate("world.obs.length")
     box = page.locator("#world").bounding_box()
     for n in [count + 1, count]:
@@ -103,15 +115,19 @@ def check_scene(page, key):
     page.wait_for_function("previousAgent===1 && el('agent').value==='1'")
     page.locator("#windowSize").select_option("15")
     page.locator("#task").hover(position={"x": 48, "y": 65})
-    page.wait_for_function("hover!==null && charts.every(c=>c.labels[0].textContent===charts[0].labels[0].textContent)")
+    page.wait_for_function("hover!==null && charts.every(c=>c.labels[0].textContent.split(' · ').at(-1)===charts[0].labels[0].textContent.split(' · ').at(-1))")
     assert page.evaluate("samples.every(s=>s.agents.length===world.p.count && s.agents.flat(2).every(Number.isFinite))")
     assert page.evaluate("charts[0].value.textContent.includes(fixed(samples[0].agents[1][0][0]))")
     page.locator("#freeze").click()
     page.wait_for_function("world.t>0.6")
     page.locator("#freeze").click()
     assert page.evaluate("!playing")
+    page.locator("#compare").click()
+    assert page.evaluate("reference.length>1")
     page.locator("#back").click()
     assert page.evaluate("window.scrollY===0")
+    page.locator("#speed").press("ArrowLeft")
+    assert page.evaluate("edits.length>0")
     page.locator("#defaults").click()
     assert page.evaluate("world.p.count===defaults(key).count")
     assert page.evaluate("samples[0].time===0 && samples.every(s=>s.agents.length===world.p.count)")
@@ -130,6 +146,7 @@ def run():
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
         page.goto(base)
+        page.locator('a[href="directory.html"]').first.click()
         page.locator(".entry-card").filter(has_text="GenSwarm").click()
         frame = page.frame_locator("#project-page")
         frame.locator("#world").wait_for()
@@ -148,6 +165,26 @@ def run():
         page.locator("#expand").click()
         page.keyboard.press("Escape")
         assert not page.locator("#stage.large").count()
+        for key in ["flocking","shaping","crossing","encircling"]*2:
+            page.locator(f'[data-key="{key}"]').click()
+            page.locator("#moving").check()
+            page.locator("#count").press("End")
+            page.wait_for_function("world.t>0.1")
+            assert page.evaluate("world.p.count===16 && world.moving && world.minGap>=-0.00001")
+        for mode in range(4):
+            page.locator("#motion").select_option(str(mode))
+            assert page.evaluate("world.p.motion") == mode
+        page.locator("#play").click()
+        page.locator("#zoom").click()
+        page.locator("#world").hover()
+        page.mouse.wheel(0,-180)
+        page.wait_for_function("camera.z>1")
+        page.locator("#zoom").click()
+        page.locator('[data-key="shaping"]').click()
+        page.locator("#count").press("End")
+        page.locator("#shape").select_option("3")
+        page.locator("#size").press("Home")
+        page.wait_for_function("el('notice').textContent.includes('建议')")
         page.goto((DIST / ENTRY).as_uri())
         page.wait_for_function("world.t>0")
         assert not errors, errors

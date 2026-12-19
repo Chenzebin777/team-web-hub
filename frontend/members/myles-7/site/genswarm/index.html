@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>GenSwarm · 多机器人集群行为生成与控制</title>
-    <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="principle.css" />
+    <link rel="stylesheet" href="styles.css?v=2608ae53ac" />
+    <link rel="stylesheet" href="principle.css?v=c397507e58" />
   </head>
   <body>
     <header>
@@ -31,7 +31,7 @@
           </g></svg
         >GenSwarm <small>多机器人集群行为生成与控制</small>
       </h1>
-      <button id="jump">查看轨迹与曲线 ↓</button>
+      <button id="jump">轨迹与曲线 ↓</button>
     </header>
     <nav aria-label="场景"></nav>
     <main>
@@ -43,27 +43,42 @@
         </div>
         <div id="inputs"></div>
         <p id="note"></p>
-        <button id="method">论文流程图 ↗</button>
+        <div id="notice" role="status"></div>
+        <div id="special"></div>
       </aside>
       <section id="stage">
         <div class="row">
+          <button id="collapse" aria-label="收起参数" title="收起参数">
+            ◧
+          </button>
           <h2 id="scene"></h2>
+          <span id="badge"></span>
           <button id="quick" aria-controls="controls" aria-expanded="false">
             调参</button
           ><span id="clock"></span>
         </div>
         <div id="map">
+          <div class="camera">
+            <button id="fit" title="适应集群范围">适应</button
+            ><button id="minus" aria-label="缩小">−</button
+            ><button id="zoom" title="恢复视角">100%</button
+            ><button id="plus" aria-label="放大视角">＋</button
+            ><button id="follow" aria-pressed="false">跟随</button>
+          </div>
+          <div id="overlay"></div>
           <canvas id="world" aria-label="仿真轨迹，点击机器人查看原理"></canvas>
         </div>
         <div id="legend"></div>
         <div class="row tools">
-          <button id="play">暂停</button><button id="restart">重置</button
+          <button id="play">暂停</button><button id="oneStep">单步</button
+          ><button id="restart">重置</button
           ><select id="rate" aria-label="播放倍速">
             <option>0.25×</option>
             <option>0.5×</option>
             <option selected>1×</option>
             <option>2×</option></select
           ><label><input id="trails" type="checkbox" checked />轨迹</label
+          ><label><input type="checkbox" id="guides" />辅助线</label
           ><button id="expand">放大</button>
         </div>
       </section>
@@ -72,33 +87,28 @@
           <h2>实时原理</h2>
           <select id="agent" aria-label="选中机器人"></select>
         </div>
-        <div id="steps">
-          <div class="step instruction">
-            <h3><i>A</i>任务指令</h3>
-            <p id="brief"></p>
+        <div class="summary">
+          <p id="brief"></p>
+          <div id="limits"></div>
+        </div>
+        <div class="skillArea">
+          <h3>控制过程 <span>点选查看</span></h3>
+          <div class="network" id="miniGraph"></div>
+        </div>
+        <div id="calculation">
+          <h3 id="law"></h3>
+          <div id="formula"></div>
+          <p id="explain"></p>
+        </div>
+        <div class="result">
+          <div class="row">
+            <span id="indicator"></span><b id="reading"></b>
           </div>
-          <div class="step constraints">
-            <h3><i>B</i>约束池</h3>
-            <div id="limits"></div>
-          </div>
-          <div class="step skills">
-            <h3><i>C</i>技能图 <span>点击节点 · m/s</span></h3>
-            <div class="network" id="miniGraph"></div>
-          </div>
-          <div class="step calculations">
-            <h3><i>D</i><span id="law"></span></h3>
-            <div id="formula"></div>
-            <p id="explain"></p>
-          </div>
-          <div class="step feedback">
-            <h3><i>E</i>仿真反馈 <span id="signal"></span></h3>
-            <canvas id="film" aria-label="最近的仿真状态"></canvas>
-            <div class="row">
-              <span id="indicator"></span><b id="reading"></b>
-            </div>
+          <div class="row">
+            <span id="signal"></span><span id="extraMetric"></span>
           </div>
         </div>
-        <button id="detail">展开论文流程图 ↗</button>
+        <button id="detail">查看论文与技能图 ↗</button>
       </aside>
     </main>
     <section id="analysis" tabindex="-1" aria-label="轨迹与实时曲线">
@@ -110,11 +120,13 @@
           <option value="30" selected>最近 30 秒</option>
           <option value="60">最近 60 秒</option>
         </select>
-        <button id="freeze">暂停</button><button id="back">返回仿真 ↑</button>
+        <button id="compare" aria-pressed="false">保留本轮对比</button
+        ><button id="freeze">暂停</button><button id="back">返回仿真 ↑</button>
       </div>
       <p id="hint">
         在曲线上移动指针，同步查看对应时刻的位置与读数。实线为选中机器人，虚线为集群平均值，净间距图取集群最小值。
       </p>
+      <div id="changes"></div>
       <div id="charts"></div>
     </section>
     <dialog id="paper" aria-labelledby="paperTitle">
@@ -126,59 +138,57 @@
         ><button id="dismiss" aria-label="关闭流程图">关闭 ×</button>
       </div>
       <div class="sheet">
-        <div class="paperBox instruction">
-          <h3><i>A</i>用户指令</h3>
+        <div class="mission">
+          <h3><i>A</i>任务</h3>
           <p id="command"></p>
-          <div class="sceneName" id="paperScene"></div>
-        </div>
-        <div class="paperBox constraints">
-          <h3><i>B</i>约束池</h3>
+          <h3><i>B</i>约束</h3>
           <div id="pool"></div>
         </div>
-        <div class="paperBox skills">
-          <h3><i>C</i>技能图 <span>速度单位 m/s · 点击节点</span></h3>
-          <div class="network" id="bigGraph"></div>
-          <div id="scope"></div>
-        </div>
-        <div class="paperBox calculations">
-          <h3><i>D</i>函数定义与控制计算 <span>当前仿真 · 伪代码</span></h3>
-          <div class="codeFlow">
-            <div>
-              <h4>本地复现 · 函数及形参</h4>
-              <code id="fn"></code>
-            </div>
-            <pre id="algorithm"></pre>
-            <div>
-              <h4 id="currentLaw"></h4>
-              <div id="equation"></div>
-              <p id="reason"></p>
-            </div>
+        <div class="paperGrid">
+          <div class="flow">
+            <h3><i>C</i>技能依赖 <span>选择节点查看计算</span></h3>
+            <div id="bigGraph" class="network"></div>
+            <p id="scope"></p>
           </div>
-          <div class="review">
-            <strong>本地复现记录</strong><span id="reviews"></span>
-          </div>
-          <div class="checks">
-            <strong>当前帧检查</strong><span id="speedCheck"></span
-            ><span id="gapCheck"></span><span id="avoidCheck"></span>
+          <div class="math">
+            <h3>
+              <i>D</i><strong id="currentLaw"></strong
+              ><span id="magnitude"></span>
+            </h3>
+            <canvas
+              id="diagram"
+              aria-label="当前技能的几何关系与速度向量"
+            ></canvas>
+            <div id="vectorKey"></div>
+            <div id="equation"></div>
+            <p id="reason"></p>
           </div>
         </div>
-        <div class="paperBox feedback">
-          <h3><i>E</i>仿真实验与反馈 <span id="stamp"></span></h3>
+        <div class="exp">
+          <h3><i>E</i>实验反馈 <span id="stamp"></span></h3>
           <div class="evaluation">
             <canvas id="sequence" aria-label="仿真时序图"></canvas>
             <div>
-              <h4 id="outcome"></h4>
+              <strong id="outcome"></strong>
               <p id="assessment"></p>
             </div>
           </div>
         </div>
-        <div class="research">
-          <b>论文中的改进流程</b
-          ><span>生成与审查代码</span
-          >→<span>仿真或实机实验</span>→<span>视觉语言模型或人工评估</span>→<span
-            >修改策略并复测</span
-          >
-        </div>
+        <details id="source">
+          <summary>对应函数、伪代码与复现记录</summary>
+          <div class="codeFlow">
+            <div>本地实验函数<code id="fn"></code></div>
+            <div>
+              当前浏览器仿真
+              <pre id="algorithm"></pre>
+            </div>
+          </div>
+          <p id="reviews"></p>
+          <p>
+            论文中的改进过程　生成代码 → 代码检查 → 仿真或实机实验 →
+            视觉语言模型或人工评估 → 调整策略
+          </p>
+        </details>
       </div>
       <footer>
         图中数值由浏览器简化仿真计算。函数和步骤次数取自本地复现记录。实机实验与模型评审仅作说明。<a
@@ -189,10 +199,10 @@
         >
       </footer>
     </dialog>
-    <script src="js/model.js"></script>
-    <script src="js/view.js"></script>
-    <script src="js/charts.js"></script>
-    <script src="js/principle.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/model.js?v=8406c72848"></script>
+    <script src="js/view.js?v=859a89018a"></script>
+    <script src="js/charts.js?v=3cfd717e75"></script>
+    <script src="js/principle.js?v=1b6ffc7873"></script>
+    <script src="js/app.js?v=78563e4b96"></script>
   </body>
 </html>

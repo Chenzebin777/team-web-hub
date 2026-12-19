@@ -23,271 +23,272 @@ function surface(canvas) {
   c.clearRect(0, 0, w, h);
   return { c, w, h };
 }
+const camera = { z: 1, center: [0, 0], follow: false };
+const teamColors = ["#6ccadd", "#d1b184", "#a89fe4", "#82c6ae"];
 function scaleOf(w, h) {
-  return Math.min((w - 36) / 5.4, (h - 27) / 5.4);
+  return (Math.min(w - 18, h - 18) / 5.35) * camera.z;
 }
 function eventPoint(e) {
-  const rect = el("world").getBoundingClientRect(),
-    s = scaleOf(rect.width, rect.height);
-  return [
-    (e.clientX - rect.left - rect.width / 2) / s,
-    (rect.top + rect.height / 2 - e.clientY) / s,
-  ];
+  const b = el("world").getBoundingClientRect(),
+    s = scaleOf(b.width, b.height);
+  return plus(camera.center, [
+    (e.clientX - b.left - b.width / 2) / s,
+    (b.top + b.height / 2 - e.clientY) / s,
+  ]);
 }
-function draw(w, selected, skillIndex) {
-  const { c, w: width, h } = surface(el("world")),
-    s = scaleOf(width, h);
-  if (s <= 0) return;
-  const point = ([x, y]) => [width / 2 + x * s, h / 2 - y * s];
-  function line(a, b, color, size = 1, dash = []) {
-    c.beginPath();
-    c.moveTo(...a);
-    c.lineTo(...b);
-    c.strokeStyle = color;
-    c.lineWidth = size;
-    c.setLineDash(dash);
-    c.stroke();
-    c.setLineDash([]);
-  }
-  function circle(p, r, stroke, fill, dash = []) {
-    c.beginPath();
-    c.arc(...p, r, 0, tau);
-    c.fillStyle = fill;
-    c.fill();
-    c.strokeStyle = stroke;
-    c.lineWidth = 1.2;
-    c.setLineDash(dash);
-    c.stroke();
-    c.setLineDash([]);
-  }
-  function arrow(pos, v, color, weight) {
-    if (!v || norm(v) < 0.025) return;
-    const a = point(pos),
-      b = point(plus(pos, limit(mul(v, 0.62), 1.2))),
-      angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    line(a, b, color, weight);
-    for (const sign of [-1, 1])
-      line(b, plus(b, polar(angle + sign * 0.47, -7)), color, weight);
-  }
-  const bg = c.createRadialGradient(
-    width / 2,
-    h / 2,
-    0,
-    width / 2,
-    h / 2,
-    Math.max(width, h) * 0.7,
-  );
-  bg.addColorStop(0, "#0c2944");
-  bg.addColorStop(1, "#041223");
-  c.fillStyle = bg;
-  c.fillRect(0, 0, width, h);
-  c.font = "11px Consolas,monospace";
-  c.fillStyle = "#7695ad";
-  c.textAlign = "center";
-  for (let i = -5; i <= 5; i++) {
-    const [x, y] = point([i / 2, i / 2]),
-      color = i === 0 ? "#315774" : i % 2 ? "#112c45" : "#1a3852";
-    line([x, 0], [x, h], color);
-    line([0, y], [width, y], color);
-    if (i % 2 === 0) {
-      c.fillText(i / 2, x, h - 5);
-      c.fillText(i / 2, 12, y + 4);
-    }
-  }
-  c.strokeStyle = "#27516d";
-  c.setLineDash([4, 5]);
-  c.strokeRect(...point([-2.5, 2.5]), s * 5, s * 5);
+function stroke(c, a, b, color, width = 1, dash = []) {
+  c.beginPath();
+  c.moveTo(...a);
+  c.lineTo(...b);
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.setLineDash(dash);
+  c.stroke();
   c.setLineDash([]);
-  c.fillText("m", width - 11, h - 5);
-  const focus = w.robots[selected];
+}
+function disk(c, p, r, color, fill, width = 1) {
+  c.beginPath();
+  c.arc(...p, r, 0, tau);
+  c.fillStyle = fill;
+  c.fill();
+  c.lineWidth = width;
+  c.strokeStyle = color;
+  c.stroke();
+}
+function arrow(c, a, b, color, width) {
+  const length = distance(a, b);
+  if (length < 2) return;
+  const u = mul(diff(b, a), 1 / length),
+    p = diff(b, mul(u, Math.min(8, length * 0.45))),
+    side = mul([-u[1], u[0]], 3.8);
+  stroke(c, a, p, color, width);
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(...b);
+  c.lineTo(...plus(p, side));
+  c.lineTo(...diff(p, side));
+  c.fill();
+}
+function draw(w, id, skill) {
+  const { c, w: width, h } = surface(el("world")),
+    scale = scaleOf(width, h);
+  if (scale <= 0) return;
+  const focus = w.robots[id],
+    guides = el("guides").checked,
+    point = ([x, y]) => [
+      width / 2 + (x - camera.center[0]) * scale,
+      h / 2 - (y - camera.center[1]) * scale,
+    ];
+  const active = guides ? skill : "";
+  c.fillStyle = "#091726";
+  c.fillRect(0, 0, width, h);
+  const delta = camera.z > 1.7 ? 0.25 : 0.5;
+  c.fillStyle = "#233547";
+  for (let i = -2.5; i <= 2.51; i += delta)
+    for (let j = -2.5; j <= 2.51; j += delta)
+      c.fillRect(...point([i, j]), 1.5, 1.5);
+  c.strokeStyle = "#1d3043";
+  c.lineWidth = 1;
+  c.strokeRect(...point([-2.5, 2.5]), scale * 5, scale * 5);
   if (w.k === "shaping") {
-    w.robots.forEach((r, i) => {
-      if (i || w.p.shape !== 3)
-        line(
-          point(r.goal),
-          point(w.robots[(i + w.robots.length - 1) % w.robots.length].goal),
-          cyan + "77",
-          1.2,
-          [6, 5],
-        );
-    });
+    c.beginPath();
+    for (const g of w.points) c.lineTo(...point(g));
+    if (w.p.shape !== 3) c.closePath();
+    c.setLineDash([4, 6]);
+    c.strokeStyle = "#658aa28a";
+    c.stroke();
+    c.setLineDash([]);
+    if (guides)
+      for (const r of w.robots) {
+        disk(c, point(r.goal), 3, "#7396ac", "#162c40");
+        stroke(c, point(r.pos), point(r.goal), "#80a7b165", 1, [3, 5]);
+      }
   }
-  if (w.k === "flocking") {
+  if (w.k === "crossing") {
     for (const r of w.robots)
-      for (const b of r.neighbors)
-        line(point(r.pos), point(b.pos), "#52e4ff23");
-
-    circle(point(focus.pos), w.p.near * s, cyan + "72", cyan + "08", [5, 6]);
+      disk(
+        c,
+        point(r.goal),
+        scale * arrival,
+        teamColors[r.slot % w.p.ways] + "64",
+        teamColors[r.slot % w.p.ways] + "0e",
+      );
+  }
+  if (w.k === "flocking" && guides) {
+    disk(c, point(focus.pos), w.p.near * scale, "#4e879f88", "#64bac308");
     for (const b of focus.neighbors)
-      line(point(focus.pos), point(b.pos), cyan + "99", 1.4);
+      stroke(c, point(focus.pos), point(b.pos), "#6298b17a", 1, [4, 5]);
+    const q = point(w.centroid);
+    disk(c, q, 4, green, "#0b1c28");
+    arrow(c, q, point(plus(w.centroid, w.meanVelocity)), green, 2);
   }
   if (w.target) {
     const q = point(w.target);
-    if (w.p.radius) circle(q, s * w.p.radius, cyan + "bb", cyan + "09", [6, 5]);
-    circle(q, 15 + Math.sin(w.t * 4) * 2, rose + "77", rose + "15");
-    circle(q, 7, "#ffc0ca", rose);
-    line(plus(q, [-11, 0]), plus(q, [11, 0]), "#ffe4ea");
-    line(plus(q, [0, -11]), plus(q, [0, 11]), "#ffe4ea");
+    if (w.ring) {
+      c.beginPath();
+      c.arc(...q, w.p.radius * scale, 0, tau);
+      c.setLineDash([6, 6]);
+      c.strokeStyle = "#5999ae";
+      c.stroke();
+      c.setLineDash([]);
+      if (guides) {
+        const { start, gap } = w.ring;
+        c.beginPath();
+        c.moveTo(...q);
+        c.arc(...q, w.p.radius * scale, -start - gap, -start);
+        c.closePath();
+        c.fillStyle = "#ecb66b24";
+        c.fill();
+        for (const r of w.robots) {
+          const a = ((r.slot + 0.5) * tau) / w.p.count + w.t * 0.45;
+          stroke(
+            c,
+            q,
+            point(plus(w.target, polar(a, w.p.radius))),
+            "#587d954a",
+            1,
+          );
+        }
+        stroke(c, q, point(focus.pos), "#eec98e", 1.3, [4, 4]);
+        if (w.targetVelocity && w.p.motion !== 3 && !w.drag)
+          arrow(
+            c,
+            q,
+            point(plus(w.target, mul(w.targetVelocity, 0.6))),
+            rose,
+            1.5,
+          );
+      }
+    }
+    disk(c, q, 12, rose + "66", rose + "13");
+    disk(c, q, 5.5, "#ffd6dd", "#fa8495");
   }
   for (const o of w.obs) {
-    const q = point(o.pos);
-    circle(q, o.r * s, "#95a9bc", "#38516a");
-    c.save();
-    c.clip();
-    for (let i = -2 * o.r * s; i < 2 * o.r * s; i += 6)
-      line(plus(q, [i - 25, 25]), plus(q, [i + 25, -25]), "#69869f");
-    c.restore();
-  }
-  if (w.k === "crossing")
-    circle(
-      point(focus.pos),
-      s * (focus.r + w.p.safe),
-      amber + "99",
-      amber + "0c",
-      [4, 5],
+    const p = point(o.pos),
+      near = focus.closest === o && norm(focus.obstacle) > 0.001;
+    disk(
+      c,
+      p,
+      o.r * scale,
+      near ? amber : "#62778a",
+      near ? "#58453b" : "#304358",
     );
-  for (const [i, r] of w.robots.entries()) {
-    const q = point(r.pos),
-      active = selected === i,
-      color = active ? green : cyan;
-    if (r.goal) {
-      const g = point(r.goal);
-      if (active || w.k === "shaping")
-        line(q, g, active ? green + "bb" : cyan + "50", 1, [4, 5]);
-      if (w.k !== "flocking") circle(g, 4, active ? green : cyan, "#10364c");
-    }
-    if (el("trails").checked) {
+    if (guides && near)
+      disk(
+        c,
+        p,
+        (o.r + (w.p.safe ?? 0.22)) * scale,
+        amber + "66",
+        amber + "0a",
+      );
+  }
+  if (el("trails").checked)
+    for (const [i, r] of w.robots.entries()) {
+      const color =
+        w.k === "crossing"
+          ? teamColors[i % w.p.ways]
+          : i === id
+            ? green
+            : "#65c7dd";
       const trail = r.trail;
       for (let j = 1; j < trail.length; j++) {
-        c.globalAlpha = (0.85 * j) / trail.length;
-        line(point(trail[j - 1]), point(trail[j]), color, active ? 3 : 2);
+        c.globalAlpha = ((i === id ? 0.55 : 0.28) * j) / trail.length;
+        stroke(
+          c,
+          point(trail[j - 1]),
+          point(trail[j]),
+          color,
+          i === id ? 2.1 : 1.45,
+        );
       }
       c.globalAlpha = 1;
     }
+  const pos = point(focus.pos);
+  if (guides) {
+    if (active === "avoid" || active === "separate") {
+      const nearest = focus.closest;
+      stroke(c, pos, point(nearest.pos), amber, 1.4, [4, 4]);
+      disk(
+        c,
+        pos,
+        (focus.r +
+          (w.p.safe ?? (nearest.v && w.k === "flocking" ? 0.54 : 0.21))) *
+          scale,
+        amber + "66",
+        amber + "0a",
+      );
+    } else if (!["sum", "limit", "align", "cohesion"].includes(active)) {
+      stroke(c, pos, point(focus.goal), green + "aa", 1.2, [4, 4]);
+      disk(c, point(focus.goal), 5, green, "#152d38");
+    }
+    const vectors = vectorList(focus, active);
+    for (const [, v, color] of vectors)
+      arrow(
+        c,
+        pos,
+        point(plus(focus.pos, limit(mul(v, 0.83), 1.25))),
+        color,
+        2,
+      );
   }
-  if (w.target && w.k === "encircling")
-    line(point(focus.pos), point(w.target), rose + "bb", 1.3, [3, 4]);
-  if (skillIndex === 0)
-    circle(point(focus.goal), 10, cyan, cyan + "23", [3, 2]);
-  const arrows = [
-    [focus.seek, blue],
-    [focus.avoid, amber],
-    [focus.next, green],
-  ];
-  for (const [j, [v, color]] of arrows.entries())
-    if (j + 1 !== skillIndex) arrow(focus.pos, v, color + "aa", 1.5);
-  if (skillIndex > 0) arrow(focus.pos, ...arrows[skillIndex - 1], 2.6);
-  w.robots.forEach((r, i) => {
-    const q = point(r.pos),
-      active = i === selected,
-      color = active ? green : cyan;
-    const radius = clamp(s * r.r, 6.5, 15);
-    if (active) circle(q, radius + 6, green, green + "15");
+  const occupied = [];
+  for (const i of [id, ...w.robots.map((_, j) => j).filter((j) => j !== id)]) {
+    const r = w.robots[i],
+      q = point(r.pos),
+      color =
+        r.gap < 0
+          ? rose
+          : i === id
+            ? green
+            : w.k === "crossing"
+              ? teamColors[i % w.p.ways]
+              : "#74cbe0";
+    const rad = Math.max(5, scale * r.r);
+    if (i === id) disk(c, q, rad + 5, green + "b3", green + "10", 1.3);
+    disk(c, q, rad, color, "#122c40", 1.6);
     c.save();
     c.translate(...q);
     c.rotate(Math.atan2(-r.next[1], r.next[0]));
-    c.shadowColor = color;
-    c.shadowBlur = active ? 12 : 6;
-    c.scale(radius, radius);
-    c.beginPath();
-    c.moveTo(1.2, 0);
-    c.lineTo(-0.86, -0.83);
-    c.lineTo(-0.5, 0);
-    c.lineTo(-0.86, 0.83);
-    c.closePath();
+    c.scale(rad * 0.64, rad * 0.64);
     c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(1, 0);
+    c.lineTo(-0.75, -0.7);
+    c.lineTo(-0.45, 0);
+    c.lineTo(-0.75, 0.7);
+    c.closePath();
     c.fill();
     c.restore();
-    c.font = "bold 11px Consolas,monospace";
-    c.fillStyle = active ? green : "#c6e4fa";
-    c.fillText(num(i), q[0], Math.max(11, q[1] - radius - 8));
-  });
-}
-function taskDetail(w, i) {
-  const r = w.robots[i],
-    m = (n) => fixed(n) + " m";
-  let label, explain, title, formula;
-  if (w.k === "encircling") {
-    const d = distance(r.pos, w.target),
-      gap = d - w.p.radius;
-    label =
-      Math.abs(gap) < 0.05
-        ? "接近期望圆周"
-        : gap > 0
-          ? "位于包围圈外"
-          : "位于包围圈内";
-    explain =
-      "当前距离" +
-      (gap >= 0 ? "超过" : "低于") +
-      "期望半径 " +
-      m(Math.abs(gap)) +
-      "。" +
-      "机器人追踪圆周上的移动分配点。";
-    title = "径向误差";
-    formula =
-      "e = | ‖p − pₜ‖ − R |<br>| " +
-      fixed(d) +
-      " − " +
-      fixed(w.p.radius) +
-      " | = " +
-      fixed(Math.abs(gap));
-  } else if (w.k === "shaping") {
-    label = r.error < 0.05 ? "已到达编队位置" : "向分配点靠拢";
-    explain = "虚线连接机器人与分配点。位置偏差越小，趋近速度越低。";
-    title = "目标趋近速度";
-    formula =
-      "v = min(v<sub>max</sub>, 3 ‖p* − p‖)<br>min(" +
-      fixed(w.p.speed) +
-      ", 3 × " +
-      fixed(r.error) +
-      ") ≈ " +
-      fixed(norm(r.seek));
-  } else if (w.k === "flocking") {
-    label = r.neighbors.length ? "与邻居协调速度" : "独立跟随目标";
-    explain =
-      "圆内有 " +
-      r.neighbors.length +
-      " 台邻居。" +
-      (r.neighbors.length
-        ? "根据邻居平均速度调整当前速度。"
-        : "邻域内暂无其他机器人，对齐修正为零。");
-    const delta = r.neighbors.length ? distance(r.align, r.v) : 0;
-    title = "速度对齐修正";
-    formula =
-      "‖Δv‖ = k ‖v̄ − v‖<br>" +
-      fixed(w.p.align) +
-      " × " +
-      fixed(delta) +
-      " ≈ " +
-      fixed(w.p.align * delta);
-  } else return clearanceDetail(w, i);
-  return { label, explain, title, formula };
-}
-function clearanceDetail(w, i) {
-  const r = w.robots[i];
-  let label, explain, title, formula;
-  label =
-    r.gap < 0
-      ? "存在重叠"
-      : r.avoid && norm(r.avoid) > 0.01
-        ? "避障修正中"
-        : "向对侧目标移动";
-  explain = "净间距为中心距离减去双方半径。" + "橙色虚线圈显示避障触发范围。";
-  const near = w.robots
-    .concat(w.obs)
-    .filter((b) => b !== r)
-    .sort(
-      (a, b) => distance(a.pos, r.pos) - a.r - distance(b.pos, r.pos) + b.r,
-    )[0];
-  title = "最小净间距";
-  formula =
-    "g = d − rᵢ − rⱼ<br>" +
-    fixed(distance(r.pos, near.pos)) +
-    " − " +
-    fixed(r.r) +
-    " − " +
-    fixed(near.r) +
-    " ≈ " +
-    fixed(r.gap);
-  return { label, explain, title, formula };
+    if (i === id || guides) {
+      c.font = "12px Consolas,monospace";
+      c.textAlign = "center";
+      c.fillStyle = i === id ? green : "#a8c1d2";
+      for (const offset of [
+        [0, -rad - 10],
+        [rad + 15, 4],
+        [-rad - 15, 4],
+        [0, rad + 19],
+      ]) {
+        const label = plus(q, offset);
+        if (
+          label[1] < 13 ||
+          label[1] > h - 4 ||
+          label[0] < 10 ||
+          label[0] > width - 10 ||
+          occupied.some((l) => distance(l, label) < 20) ||
+          w.robots.some((o) => distance(point(o.pos), label) < rad + 6)
+        )
+          continue;
+        c.fillText(num(i), ...label);
+        occupied.push(label);
+        break;
+      }
+    }
+  }
+  const unit = scale > 155 ? 0.25 : 0.5;
+  stroke(c, [17, h - 27], [17 + unit * scale, h - 27], "#7993a8", 1.5);
+  c.textAlign = "left";
+  c.font = "11px Consolas,monospace";
+  c.fillStyle = "#95adbf";
+  c.fillText(unit + " m", 17, h - 11);
 }

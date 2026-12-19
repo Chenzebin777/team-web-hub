@@ -1,9 +1,51 @@
 "use strict";
-const taskNames = {
-  shaping: "编队位置偏差",
-  flocking: "最近邻距离",
-  encircling: "围捕径向误差",
-  crossing: "距终点距离",
+const measures = {
+  shaping: [
+    ["编队位置偏差", " m"],
+    ["实际速度", " m/s"],
+    ["到达比例", "%", true],
+  ],
+  flocking: [
+    ["方向一致性", "%", true],
+    ["邻居数量", " 台"],
+    ["最近邻距离", " m"],
+  ],
+  encircling: [
+    ["围捕径向误差", " m"],
+    ["最大角度间隙", "°", true],
+    ["圆周覆盖率", "%", true],
+  ],
+  crossing: [
+    ["到达比例", "%", true],
+    ["避障修正", " m/s"],
+    ["最小净间距", " m"],
+  ],
+};
+let reference = null,
+  edits = [];
+function markChange(label, old, v) {
+  if (label === fields.shape[0] || label === fields.motion[0]) {
+    const names = fields[label === fields.shape[0] ? "shape" : "motion"][1];
+    old = names[old];
+    v = names[v];
+  }
+  const t = world.t,
+    prev = edits.at(-1);
+  if (prev && prev.label === label && t - prev.time < 0.45) {
+    prev.time = t;
+    prev.value = v;
+  } else edits.push({ label, old, value: v, time: t });
+  if (edits.length > 80) edits.shift();
+  changed = true;
+}
+el("compare").onclick = () => {
+  reference = reference
+    ? null
+    : samples.map((s) => [s.time, ...s.team.slice(1)]);
+  el("compare").setAttribute("aria-pressed", !!reference);
+  put("compare", reference ? "清除对比" : "保留本轮对比");
+  changed = true;
+  dirty = true;
 };
 const charts = ["paths", "task", "speedPlot", "clearance"].map((id) => {
   const card = document.createElement("article");
@@ -27,27 +69,27 @@ let samples = [],
   changed = true;
 function snapshot(w) {
   const agents = w.robots.map((r) => {
-    const task =
-      w.k === "encircling"
-        ? Math.abs(distance(r.pos, w.target) - w.p.radius)
+    const q =
+      w.k === "shaping"
+        ? [r.error, norm(r.v), (100 * w.arrived) / w.p.count]
         : w.k === "flocking"
-          ? r.min
-          : r.error;
-    return [r.pos, task, norm(r.next), r.gap];
+          ? [100 * w.polarization, r.neighbors.length, r.min]
+          : w.k === "encircling"
+            ? [
+                Math.abs(distance(r.pos, w.target) - w.p.radius),
+                (w.ring.gap * 360) / tau,
+                w.ring.coverage,
+              ]
+            : [(100 * w.arrived) / w.p.count, norm(r.avoid), r.gap];
+    return [r.pos, ...q];
   });
-  const averageOf = (j) =>
-    agents.reduce((sum, a) => sum + a[j], 0) / agents.length;
+  const mean = (j) => agents.reduce((sum, a) => sum + a[j], 0) / agents.length;
   return {
     time: w.t,
-    obstacles: w.obs.map((o) => o.pos),
     agents,
-    team: [
-      null,
-      averageOf(1),
-      averageOf(2),
-      Math.min(...agents.map((a) => a[3])),
-    ],
+    team: [null, mean(1), mean(2), w.k === "crossing" ? w.minGap : mean(3)],
     target: w.target,
+    obstacles: w.obs.map((o) => o.pos),
   };
 }
 function sampleCharts(w) {
@@ -55,11 +97,28 @@ function sampleCharts(w) {
   if (samples.length > 601) samples.shift();
 }
 function resetCharts(w) {
+  if (el("charts").dataset.scene !== w.k) {
+    reference = null;
+    put("compare", "保留本轮对比");
+    el("compare").setAttribute("aria-pressed", false);
+  }
+  el("charts").dataset.scene = w.k;
+  edits = [];
+  put("changes", "");
+  put(
+    "hint",
+    "实线为选中机器人或集群指标，虚线为集群" +
+      (w.k === "crossing" ? "平均修正量与最小净间距" : "平均值") +
+      "。保留本轮后重置，可用紫色虚线对照同一仿真时间。" +
+      (w.ring
+        ? " 圆周覆盖率按每段角间隙与理想间隔的较小值求和，再除以 360°。"
+        : ""),
+  );
   samples = [];
   hover = null;
   changed = true;
   sampleCharts(w);
-  const names = ["平面轨迹", taskNames[w.k], "速度指令", "最小净间距"];
+  const names = ["平面轨迹", ...measures[w.k].map((m) => m[0])];
   charts.forEach(({ canvas, name }, i) => {
     name.textContent = names[i];
     canvas.setAttribute("aria-label", names[i]);
@@ -84,6 +143,43 @@ function updateCharts(w, id) {
       : data.reduce((a, b) =>
           Math.abs(a.time - hover) < Math.abs(b.time - hover) ? a : b,
         );
+  const editsInView = edits.filter((e) => e.time >= start);
+  const event =
+    hover === null
+      ? editsInView.at(-1)
+      : editsInView.reduce(
+          (a, e) =>
+            !a || Math.abs(e.time - hover) < Math.abs(a.time - hover) ? e : a,
+          null,
+        );
+  const baseline = (reference || []).filter(
+    (s) => s[0] >= start && s[0] <= end,
+  );
+  let message = "";
+  if (event) {
+    const avg = (group) =>
+      group.length
+        ? fixed(group.reduce((a, b) => a + b.team[1], 0) / group.length)
+        : "—";
+    message =
+      event.time.toFixed(1) +
+      " s　" +
+      event.label +
+      " " +
+      event.old +
+      " → " +
+      event.value +
+      "　" +
+      measures[w.k][0][0] +
+      "（前后各 3 秒均值） " +
+      avg(data.filter((d) => d.time < event.time && d.time >= event.time - 3)) +
+      " → " +
+      avg(
+        data.filter((d) => d.time >= event.time && d.time <= event.time + 3),
+      ) +
+      measures[w.k][0][1];
+  }
+  put("changes", message);
   charts.forEach((chart, index) => {
     const { canvas, labels, value } = chart;
     const { c, w: width, h: height } = surface(canvas);
@@ -132,8 +228,8 @@ function updateCharts(w, id) {
       }
       c.fillText("x/m", width - 23, height / 2 - 8);
       c.fillText("y/m", width / 2 + 22, 14);
-      for (const o of w.obs) {
-        marker(point(o.pos), "#47627c", o.r * scale);
+      for (const pos of frame.obstacles) {
+        marker(point(pos), "#47627c", 0.18 * scale);
       }
       for (const i of [...w.robots.keys()].filter((i) => i !== id).concat(id)) {
         const color = i === id ? green : cyan + "88";
@@ -157,18 +253,20 @@ function updateCharts(w, id) {
       labels[0].textContent =
         "机器人 " + num(id) + " · " + fixed(frame.time) + " s";
       labels[1].textContent = w.target
-        ? "红色为目标 · 灰色为当前障碍"
+        ? "红色为目标 · 灰色为该时刻障碍"
         : "青色为其他机器人";
       return;
     }
-    const series = data.flatMap((d) => [d.agents[id][index], d.team[index]]);
+    const [, unit, collective] = measures[w.k][index - 1];
+    const series = data
+      .flatMap((d) => [d.agents[id][index], d.team[index]])
+      .concat(baseline.map((s) => s[index]));
     const lo = Math.min(0, ...series),
       hi = Math.max(0.05, ...series),
       span = (hi - lo) * 1.08;
     const x = (t) => 46 + ((width - 62) * (t - start)) / (end - start),
       y = (v) => height - 28 - ((height - 46) * (v - lo)) / span;
-    const color = [null, green, cyan, amber][index],
-      unit = index === 2 ? " m/s" : " m";
+    const color = [null, green, cyan, amber][index];
     canvas.range = [start, end];
     for (let j = 0; j <= 4; j++) {
       const t = start + ((end - start) * j) / 4,
@@ -185,12 +283,22 @@ function updateCharts(w, id) {
       c.fillText(fixed(v), 40, y(v) + 4);
     }
     if (lo < 0) axis(46, y(0), width - 16, y(0), rose);
-    trace(
-      data.map((d) => [x(d.time), y(d.team[index])]),
-      "#a3b6d0",
-      1.6,
-      true,
-    );
+    for (const e of editsInView)
+      axis(x(e.time), 14, x(e.time), height - 28, "#efb5628a");
+    if (baseline.length)
+      trace(
+        baseline.map((b) => [x(b[0]), y(b[index])]),
+        "#b9a0eb",
+        2,
+        true,
+      );
+    if (!collective)
+      trace(
+        data.map((d) => [x(d.time), y(d.team[index])]),
+        "#a3b6d0",
+        1.6,
+        true,
+      );
     trace(
       data.map((d) => [x(d.time), y(d.agents[id][index])]),
       color,
@@ -203,11 +311,17 @@ function updateCharts(w, id) {
     value.style.color = color;
     value.textContent = fixed(active[index]) + unit;
     labels[0].textContent =
-      "机器人 " + num(id) + " · " + fixed(frame.time) + " s";
-    labels[1].textContent =
-      (index === 3 ? "集群最小 " : "集群平均 ") +
-      fixed(frame.team[index]) +
-      unit;
+      (collective ? "集群" : "机器人 " + num(id)) +
+      " · " +
+      fixed(frame.time) +
+      " s";
+    labels[1].textContent = collective
+      ? baseline.length
+        ? "紫线为对比轮次"
+        : "集群指标"
+      : (index === 3 && w.k === "crossing" ? "集群最小 " : "集群平均 ") +
+        fixed(frame.team[index]) +
+        unit;
   });
 }
 function redrawCharts() {

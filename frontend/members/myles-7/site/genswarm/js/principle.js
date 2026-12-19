@@ -1,5 +1,5 @@
 "use strict";
-let skillIndex = 1;
+
 const skillsByScene = {
   shaping: {
     signatures: [
@@ -9,10 +9,10 @@ const skillsByScene = {
       "combine_and_clamp_velocity(v_goal, v_avoid, w_goal, w_avoid, max_speed)",
     ],
     stages: [3, 3, 2, 2],
-    names: ["分配点位", "趋近", "避障", "限速"],
+
     setup: "goal = rotate(shapePoint(i), angle)",
     control: "seek = limit(3 × (goal − pos), maxSpeed)",
-    scope: "全局分配队形点位，局部控制机器人趋近与避障。",
+    scope: "按总距离最短分配点位，局部控制机器人趋近与避障。",
   },
   encircling: {
     signatures: [
@@ -53,7 +53,7 @@ const skillsByScene = {
     names: ["分配终点", "趋近", "避障", "限速"],
     setup: "goal = laneOffset − startDirection × 2.06",
     control: "seek = limit(2 × (goal − pos), maxSpeed)",
-    scope: "仿真按通道分配对侧终点，原实验根据最远机器人分配。",
+    scope: "仿真按圆弧分配对侧终点，原实验根据最远机器人分配。",
   },
 };
 function put(id, value) {
@@ -65,196 +65,6 @@ function equation(id, source) {
   if (e.dataset.source === source) return;
   e.innerHTML = source;
   e.dataset.source = source;
-}
-function mission(w) {
-  const p = w.p;
-  switch (w.k) {
-    case "shaping":
-      return (
-        p.count +
-        " 台机器人组成" +
-        fields.shape[1][p.shape] +
-        "，" +
-        (p.spin ? "以 " + fixed(p.spin) + " rad/s 旋转。" : "保持队形。")
-      );
-    case "encircling":
-      return (
-        p.count + " 台机器人均匀围住目标，保持 " + fixed(p.radius) + " m 半径。"
-      );
-    case "flocking":
-      return (
-        p.count +
-        " 台机器人跟随目标，与 " +
-        fixed(p.near) +
-        " m 内的邻居协调速度。"
-      );
-    case "crossing":
-      return (
-        p.count + " 台机器人从 " + p.ways + " 个方向交叉通行，避开沿途障碍。"
-      );
-  }
-}
-function limitsFor(w) {
-  const p = w.p;
-  const specific =
-    w.k === "shaping"
-      ? ["队形尺寸", fixed(p.size) + " m"]
-      : w.k === "encircling"
-        ? ["角度间隔", (360 / p.count).toFixed(1) + "°"]
-        : w.k === "crossing"
-          ? ["触发距离", fixed(p.safe) + " m"]
-          : ["对齐权重", fixed(p.align)];
-  return [
-    specific,
-    ["限速", fixed(p.speed) + " m/s"],
-    ["避障权重", fixed(p.gain)],
-    ["障碍物", w.obs.length + " 个"],
-  ];
-}
-function skillData(w, i, index) {
-  const config = skillsByScene[w.k],
-    r = w.robots[i],
-    p = w.p;
-  const vector = (v) => "(" + v.map(fixed).join(", ") + ")";
-  if (index === 0) {
-    if (w.k === "flocking")
-      return {
-        title: "邻域感知",
-        formula: "Nᵢ = { j ≠ i : dᵢⱼ &lt; R }<br>R = " + fixed(p.near) + " m",
-        explain:
-          "当前感知到 " +
-          r.neighbors.length +
-          " 台邻居，最近邻相距 " +
-          fixed(r.min) +
-          " m。",
-        code: config.setup,
-      };
-    if (w.k === "encircling")
-      return {
-        title: "初始角度分配",
-        formula:
-          "θ₀ = 2π i / N<br>2π × " +
-          i +
-          " / " +
-          p.count +
-          " ≈ " +
-          fixed((tau * i) / p.count) +
-          " rad",
-        explain:
-          "按编号从零开始分配角度，相邻间隔为 " +
-          (360 / p.count).toFixed(1) +
-          "°。",
-        code: config.setup,
-      };
-    return {
-      title: w.k === "shaping" ? "队形点分配" : "对侧终点",
-      formula:
-        "p* = " + vector(r.goal) + " m<br>‖p* − p‖ ≈ " + fixed(r.error) + " m",
-      explain:
-        w.k === "shaping"
-          ? "分配点随队形旋转，连线表示当前偏差。"
-          : "全体接近终点后切换到对侧，开始下一轮。",
-      code: config.setup,
-    };
-  }
-  if (index === 1) {
-    if (w.k === "crossing")
-      return {
-        title: "向终点移动",
-        formula:
-          "v = min(v<sub>max</sub>, 2 ‖p* − p‖)<br>min(" +
-          fixed(p.speed) +
-          ", 2 × " +
-          fixed(r.error) +
-          ") ≈ " +
-          fixed(norm(r.seek)),
-        explain: "当前还需移动 " + fixed(r.error) + " m 才能到达分配点。",
-        code: config.control,
-      };
-    return { ...taskDetail(w, i), code: config.control };
-  }
-  if (index === 2) {
-    const data = clearanceDetail(w, i);
-    return {
-      ...data,
-      explain:
-        r.gap < 0
-          ? "检测到重叠，净间距为负。"
-          : norm(r.avoid) > 0.001
-            ? "当前避障速度修正量为 " + fixed(norm(r.avoid)) + " m/s。"
-            : "当前避障修正量接近零。",
-      code: "gap = distance − rᵢ − rⱼ\nif gap < range:\n    avoid += repulsion + lateralCorrection",
-    };
-  }
-  const combined = norm(plus(r.seek, r.avoid));
-  return {
-    title: "速度合成与限幅",
-    formula:
-      "v = min(v<sub>max</sub>, ‖v₁ + v₂‖)<br>min(" +
-      fixed(p.speed) +
-      ", " +
-      fixed(combined) +
-      ") ≈ " +
-      fixed(norm(r.next)),
-    explain:
-      combined > p.speed
-        ? "合成速度超过上限，按原方向缩短向量。"
-        : "合成速度在上限内，保留当前方向与大小。",
-    code: "combined = seek + avoid\ncommand = limit(combined, maxSpeed)",
-  };
-}
-function connectPrinciple() {
-  for (const id of ["miniGraph", "bigGraph"]) {
-    const graph = el(id);
-    graph.innerHTML =
-      '<svg aria-hidden="true" viewBox="0 0 300 100" preserveAspectRatio="none"><defs><marker id="' +
-      id +
-      'Head" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto"><path d="M0 0 L5 2.5 L0 5Z" fill="currentColor"/></marker></defs><g stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#' +
-      id +
-      'Head)"><path d="M72 50 H87 V21 H109"/><path d="M150 39 V60"/><path d="M191 21 H210 V50 H222"/><path d="M191 79 H210 V50 H222"/></g></svg>';
-    for (let i = 0; i < 4; i++) {
-      const button = document.createElement("button");
-      button.innerHTML = "<span></span><small></small>";
-      button.onclick = () => {
-        skillIndex = i;
-        dirty = true;
-      };
-      graph.append(button);
-    }
-  }
-  el("method").onclick = el("detail").onclick = () => {
-    el("paperAgent").value = selected;
-    el("paper").showModal();
-    el("paper").scrollTop = 0;
-    dirty = true;
-  };
-  el("dismiss").onclick = () => el("paper").close();
-  el("hold").onclick = () => play(!playing);
-  el("paper").onclose = () => (dirty = true);
-  new ResizeObserver(() => (dirty = true)).observe(el("sequence"));
-}
-function graphState(id, w, i) {
-  const r = w.robots[i],
-    names = skillsByScene[w.k].names;
-  const values = [
-    w.k === "flocking"
-      ? r.neighbors.length + " 台"
-      : w.k === "encircling"
-        ? ((360 * i) / w.p.count).toFixed(1) + "°"
-        : "#" + num(i),
-    ...[r.seek, r.avoid, r.next].map((v) => fixed(norm(v))),
-  ];
-  el(id)
-    .querySelectorAll("button")
-    .forEach((button, j) => {
-      const label = button.firstElementChild;
-      if (label.textContent !== names[j]) label.textContent = names[j];
-      if (button.lastElementChild.textContent !== values[j])
-        button.lastElementChild.textContent = values[j];
-      if (button.getAttribute("aria-pressed") !== String(j === skillIndex))
-        button.setAttribute("aria-pressed", j === skillIndex);
-      button.classList.toggle("acting", j === 2 && norm(r.avoid) > 0.001);
-    });
 }
 function sequence(canvas, w, i, count) {
   const { c, w: width, h } = surface(canvas);
@@ -313,87 +123,467 @@ function sequence(canvas, w, i, count) {
     }
   }
 }
-function showPrinciple(w, i) {
+let skill = "seek";
+const paths = {
+  shaping: [["assign"], ["seek", "avoid"], ["sum", "limit"], ["arrive"]],
+  flocking: [
+    ["assign"],
+    ["cohesion", "align"],
+    ["separate", "avoid"],
+    ["sum", "limit"],
+  ],
+  encircling: [["assign"], ["orbit"], ["seek", "avoid"], ["sum", "limit"]],
+  crossing: [["assign"], ["seek", "avoid"], ["sum", "limit"], ["arrive"]],
+};
+function vectorList(r, s) {
+  const items = {
+    seek: ["趋近", r.seek, blue],
+    cohesion: ["聚合", r.cohesion, blue],
+    align: ["对齐", r.alignment, blue],
+    separate: ["分离", r.separation, amber],
+    avoid: ["避障", world.k === "flocking" ? r.obstacle : r.avoid, amber],
+    sum: ["合成", r.sum, green],
+    limit: ["指令", r.next, green],
+  };
+  if (s === "sum" || s === "limit") {
+    const a = plus(r.seek, plus(r.cohesion, r.alignment)),
+      b = plus(r.avoid, r.bypass);
+    return [
+      ["引导", a, blue],
+      ["避让", b, amber],
+      items.sum,
+      ...(s === "limit" ? [items.limit] : []),
+    ];
+  }
+  return items[s] ? [items[s]] : [];
+}
+function mission(w) {
+  const p = w.p;
+  if (w.k === "shaping")
+    return (
+      p.count +
+      " 台机器人组成" +
+      fields.shape[1][p.shape] +
+      (p.spin ? "，以 " + fixed(p.spin) + " rad/s 旋转。" : "，保持静止。")
+    );
+  if (w.k === "flocking")
+    return (
+      p.count +
+      " 台机器人跟随目标，与 " +
+      fixed(p.near) +
+      " m 内的邻居协调运动。"
+    );
+  if (w.k === "encircling")
+    return p.count + " 台机器人围住目标，保持 " + fixed(p.radius) + " m 半径。";
+  return p.count + " 台机器人沿 " + p.ways + " 个方向对穿，全部到达后折返。";
+}
+function limitsFor(w) {
+  const p = w.p;
+  const first =
+    w.k === "shaping"
+      ? "尺寸 " + fixed(p.size) + " m"
+      : w.k === "flocking"
+        ? "对齐 " + fixed(p.align)
+        : w.k === "encircling"
+          ? "间隔 " + (360 / p.count).toFixed(1) + "°"
+          : "避障 " + fixed(p.safe) + " m";
+  return [
+    first,
+    "上限 " + fixed(p.speed) + " m/s",
+    "避障权重 " + fixed(p.gain),
+    w.obs.length + " 个障碍物",
+  ];
+}
+function skillData(w, i, s) {
   const r = w.robots[i],
-    config = skillsByScene[w.k],
+    p = w.p,
+    cfg = skillsByScene[w.k],
+    speed = (v) => fixed(norm(v)) + " m/s",
+    vec = (v) => "(" + v.map(fixed).join(", ") + ")";
+  const info = (name, value, formula, reason, code, ref) => ({
+    name,
+    value,
+    formula,
+    reason,
+    code,
+    fn: typeof ref === "number" ? cfg.signatures[ref] : ref,
+  });
+  switch (s) {
+    case "assign":
+      if (w.k === "flocking")
+        return info(
+          "感知邻居",
+          r.neighbors.length + " 台",
+          "Nᵢ = {j ≠ i | dᵢⱼ < " + fixed(p.near) + " m}",
+          "最近邻相距 " +
+            fixed(r.min) +
+            " m，只对感知范围内的机器人计算聚合与对齐。",
+          cfg.setup,
+          0,
+        );
+      if (w.k === "encircling")
+        return info(
+          "分配角度",
+          ((360 * i) / p.count).toFixed(1) + "°",
+          "θ₀ = 2π × " + i + " / " + p.count,
+          "机器人编号从 01 开始，角度索引从 0 开始。",
+          cfg.setup,
+          0,
+        );
+      return info(
+        w.k === "shaping" ? "点位分配" : "对侧终点",
+        "#" + num(r.slot),
+        "p* = " + vec(r.goal) + " m",
+        w.k === "shaping"
+          ? "按总移动距离最小分配目标点，转动时保留分配关系。"
+          : "各组沿圆弧错开出发，目标位于对侧。",
+        "goal = " +
+          (w.k === "shaping"
+            ? "rotate(points[assignment[i]]) + center"
+            : "round % 2 ? home : −home"),
+        0,
+      );
+    case "orbit": {
+      const d = distance(r.pos, w.target),
+        gap = d - p.radius;
+      return info(
+        "径向误差",
+        fixed(Math.abs(gap)) + " m",
+        "| " +
+          fixed(d) +
+          " − " +
+          fixed(p.radius) +
+          " | ≈ " +
+          fixed(Math.abs(gap)) +
+          " m",
+        "机器人在期望圆" + (gap > 0 ? "外" : "内") + "，阴影标出最大角度缺口。",
+        cfg.control,
+        1,
+      );
+    }
+    case "seek": {
+      const gain = { shaping: 3, encircling: 2.8, crossing: 2.6 }[w.k];
+      return info(
+        "目标趋近",
+        speed(r.seek),
+        "min(" +
+          fixed(p.speed) +
+          ", " +
+          gain +
+          " × " +
+          fixed(r.error) +
+          ") ≈ " +
+          fixed(norm(r.seek)),
+        "目标点相距 " + fixed(r.error) + " m。蓝色箭头指向分配点。",
+        "seek = limit(" + gain + " × (goal − pos), maxSpeed)",
+        w.k === "encircling"
+          ? "compute_goal_seeking_velocity(current_position, goal_position, max_speed, position_resolution, velocity_gain)"
+          : 1,
+      );
+    }
+    case "cohesion":
+      return info(
+        "聚合",
+        speed(r.cohesion),
+        "v聚 = 0.48 (p̄邻 − p)",
+        "向邻居质心靠近。没有邻居时聚合速度为零。",
+        "cohesion = 0.48 × (meanPosition − pos)",
+        "compute_cohesion_vector(self_pos, neighbors, max_speed)",
+      );
+    case "align":
+      return info(
+        "对齐",
+        speed(r.alignment),
+        "Δv = " + fixed(p.align) + " (v̄邻 − v)",
+        "根据邻居平均速度修正运动方向。无邻居时修正为零。",
+        "align = k × (meanVelocity − velocity)",
+        1,
+      );
+    case "separate":
+      return info(
+        "分离",
+        speed(r.separation),
+        "最近邻 " + fixed(r.min) + " m",
+        "近距离机器人产生分离速度，减轻局部拥挤。",
+        "separation = sum(robotRepulsion)",
+        2,
+      );
+    case "avoid": {
+      const flock = w.k === "flocking",
+        v = flock ? r.obstacle : r.avoid;
+      const gap = flock
+        ? Math.min(...w.obs.map((o) => distance(r.pos, o.pos) - r.r - o.r))
+        : r.gap;
+      return info(
+        flock ? "绕障" : "避障",
+        speed(v),
+        Number.isFinite(gap)
+          ? "g = d − rᵢ − rⱼ ≈ " + fixed(gap) + " m"
+          : "场内无障碍物",
+        norm(v) > 0.001
+          ? "橙色箭头是当前避障修正，包含排斥和侧向绕行。"
+          : "当前未产生明显的避障修正。",
+        "if gap < range:\n  avoid += gain × (normal + tangent)",
+        flock
+          ? "compute_obstacle_avoidance_vector(self_pos, self_radius, obstacles, distance_threshold, max_speed)"
+          : 2,
+      );
+    }
+    case "sum":
+      return info(
+        "速度合成",
+        speed(r.sum),
+        "v合 = v引导 + v避让",
+        "蓝色表示引导，橙色表示避让，绿色为两者的向量和。",
+        "sum = seek + cohesion + align\n    + separation + obstacle + bypass",
+        3,
+      );
+    case "limit":
+      return info(
+        "限速",
+        speed(r.next),
+        "‖v限‖ = min(" + fixed(norm(r.sum)) + ", " + fixed(p.speed) + ")",
+        "先限制速度，再平滑调整指令。绿色箭头表示下一步指令。",
+        "bounded = limit(sum, maxSpeed)\nnext = limit(v + smooth(bounded − v), maxSpeed)",
+        3,
+      );
+    case "arrive":
+      return info(
+        "到达检测",
+        r.arrived ? "已到达" : "移动中",
+        "距离 " +
+          fixed(r.error) +
+          " m · 容差 " +
+          (w.k === "crossing" ? "0.12" : "0.10") +
+          " m",
+        "当前 " +
+          w.arrived +
+          " / " +
+          p.count +
+          " 台处于容差内。" +
+          (w.k === "crossing" ? "全体到达后折返。" : "旋转时持续跟踪。"),
+        "arrived = distance(pos, goal) < tolerance",
+        w.k === "shaping"
+          ? "check_goal_reached(current_position, target_position, position_resolution)"
+          : "check_arrival_and_stop(goal, position_resolution)",
+      );
+  }
+}
+function initGraph(w) {
+  for (const id of ["miniGraph", "bigGraph"]) {
+    const graph = el(id);
+    graph.replaceChildren();
+    for (const names of paths[w.k]) {
+      const row = document.createElement("div");
+      for (const s of names) {
+        const btn = document.createElement("button");
+        btn.dataset.skill = s;
+        btn.innerHTML = "<span></span><b></b>";
+        btn.onclick = () => {
+          skill = s;
+          el("guides").checked = true;
+          dirty = true;
+        };
+        row.append(btn);
+      }
+      graph.append(row);
+    }
+  }
+}
+function connectPrinciple() {
+  el("detail").onclick = () => {
+    el("paperAgent").value = selected;
+    el("paper").showModal();
+    el("paper").scrollTop = 0;
+    dirty = true;
+  };
+  el("dismiss").onclick = () => el("paper").close();
+  el("paper").onclose = () => (dirty = true);
+  el("hold").onclick = () => play(!playing);
+  new ResizeObserver(() => (dirty = true)).observe(el("diagram"));
+}
+function drawDiagram(w, i, s) {
+  const { c, w: width, h } = surface(el("diagram")),
+    r = w.robots[i],
+    vectors = vectorList(r, s);
+  const mid = [width / 2, h / 2];
+  for (let n = -3; n <= 3; n++) {
+    stroke(
+      c,
+      [0, h / 2 + n * 26],
+      [width, h / 2 + n * 26],
+      n ? "#182c40" : "#34495e",
+    );
+    stroke(
+      c,
+      [width / 2 + n * 42, 0],
+      [width / 2 + n * 42, h],
+      n ? "#182c40" : "#34495e",
+    );
+  }
+  if (vectors.length && vectors.every(([, v]) => norm(v) < 0.001)) {
+    c.fillStyle = "#aec8dc";
+    c.font = "14px system-ui";
+    c.textAlign = "center";
+    c.fillText("当前修正量为零", width / 2, h / 2 - 12);
+    c.fillText("最近净间距 " + fixed(r.gap) + " m", width / 2, h / 2 + 20);
+    put("vectorKey", "当前未触发该控制分量");
+    return;
+  }
+  if (!vectors.length) {
+    const scale = (h - 18) / 5,
+      pt = (p) => plus(mid, mul([p[0], -p[1]], scale));
+    if (w.ring) {
+      disk(c, pt(w.target), w.p.radius * scale, "#668da3", "#0d293c");
+      c.beginPath();
+      c.moveTo(...pt(w.target));
+      c.arc(
+        ...pt(w.target),
+        w.p.radius * scale,
+        -w.ring.start - w.ring.gap,
+        -w.ring.start,
+      );
+      c.fillStyle = "#e4b16033";
+      c.fill();
+    }
+    if (w.k === "flocking")
+      disk(c, pt(r.pos), w.p.near * scale, "#668da3", "#0d293c");
+    w.robots.forEach((b) => {
+      if (w.k !== "flocking") disk(c, pt(b.goal), 3, "#87abc6", "#142138");
+      disk(c, pt(b.pos), 3.2, cyan, cyan);
+    });
+    if (w.target) disk(c, pt(w.target), 4, rose, rose);
+    stroke(c, pt(r.pos), pt(r.goal), green, 2, [4, 3]);
+    disk(c, pt(r.pos), 5, green, green);
+    put("vectorKey", "绿色为选中机器人 · 虚线连接当前目标点");
+    return;
+  }
+  const max = Math.max(0.1, ...vectors.map((v) => norm(v[1]))),
+    unit = (Math.min(h, width) / 2 - 13) / max;
+  const to = (v) => plus(mid, mul([v[0], -v[1]], unit));
+  if (vectors.length >= 3) {
+    const a = to(vectors[0][1]),
+      b = to(vectors[1][1]),
+      q = to(r.sum);
+    stroke(c, a, q, amber + "aa", 1, [4, 4]);
+    stroke(c, b, q, blue + "aa", 1, [4, 4]);
+  }
+  vectors.forEach(([, v, color], idx) => {
+    if (idx === 2 && s === "limit") stroke(c, mid, to(v), rose, 2, [4, 3]);
+    else arrow(c, mid, to(v), color, idx >= 2 ? 3 : 2);
+  });
+  disk(c, mid, 3, "white", "white");
+  equation(
+    "vectorKey",
+    vectors
+      .map(
+        ([name, v, color], idx) =>
+          '<span style="color:' +
+          (idx === 2 && s === "limit" ? rose : color) +
+          '">' +
+          name +
+          " " +
+          fixed(norm(v)) +
+          "</span>",
+      )
+      .join("") + " m/s",
+  );
+}
+function showPrinciple(w, i) {
+  const expanded = el("paper").open,
+    r = w.robots[i],
+    data = skillData(w, i, skill),
     cmd = mission(w),
     limits = limitsFor(w),
-    data = skillData(w, i, skillIndex);
+    cfg = skillsByScene[w.k];
+  const [name, value, unit] = metric(w),
+    summary = unit === "m" ? fixed(value) + " m" : Math.round(value) + unit;
   put("clock", fixed(w.t) + " s");
   put("brief", cmd);
-  const pills = limits
-    .slice(0, 2)
-    .map(([k, v]) => "<span>" + k + " " + v + "</span>")
-    .join("");
-  equation("limits", pills);
-  graphState("miniGraph", w, i);
-  put("law", data.title);
-  equation("formula", data.formula);
-  put("explain", data.explain);
-  const [name, value] = metric(w);
+  put("limits", limits.slice(0, 2).join("   ·   "));
+  put("law", data.name);
+  put("formula", data.formula);
+  put("explain", data.reason);
   put("indicator", name);
-  put("reading", fixed(value) + " m");
-  const gap = Math.min(...w.robots.map((b) => b.gap));
-  const status =
-    gap < 0 ? "存在重叠" : norm(r.avoid) > 0.001 ? "正在避障" : "无重叠";
-  put("signal", status);
-  el("signal").classList.toggle("risk", gap < 0);
-  sequence(el("film"), w, i, 3);
-  if (!el("paper").open) return;
-  put("paperScene", scenes[w.k] + " · " + w.robots.length + " 台机器人");
-  put("context", scenes[w.k] + " / " + fixed(w.t) + " s");
-  put("command", cmd + " 在移动过程中避开其他机器人和障碍物。");
-  equation(
-    "pool",
-    limits
-      .map(([k, v]) => "<div><span>" + k + "</span><b>" + v + "</b></div>")
-      .join(""),
+  put("reading", summary);
+  const state =
+    w.minGap < 0
+      ? "出现重叠"
+      : w.robots.some((b) => b.stuck > 0.45)
+        ? "绕行中"
+        : norm(r.avoid) > 0.01
+          ? "正在避障"
+          : "运动中";
+  put("signal", playing ? state : "已暂停");
+  const extra = w.ring
+    ? "最大缺口 " +
+      Math.round((w.ring.gap * 360) / tau) +
+      "° · " +
+      (w.ring.inside ? "已包围" : "未包围")
+    : w.k === "crossing"
+      ? "完成 " + w.rounds + " 轮"
+      : w.k === "shaping"
+        ? "到达 " + w.arrived + " / " + w.p.count
+        : "邻居 " + r.neighbors.length + " 台";
+  put("extraMetric", extra);
+  put("badge", playing ? "运行中" : "暂停");
+  put(
+    "overlay",
+    el("stage").classList.contains("large")
+      ? data.name + " · " + data.value + "  " + data.formula
+      : "",
   );
-  graphState("bigGraph", w, i);
-  put("scope", config.scope);
-  put("fn", config.signatures[skillIndex]);
+  put(
+    "notice",
+    w.minSize > w.p.size
+      ? "目标过密，建议尺寸 ≥ " +
+          (Math.ceil(w.minSize * 100) / 100).toFixed(2) +
+          " m"
+      : w.k === "crossing" && w.t - w.leg > 15
+        ? "本轮未完成，请检查目标点附近的障碍物。"
+        : w.minGap < 0
+          ? "出现重叠，请调整障碍物。"
+          : "",
+  );
+  for (const btn of document.querySelectorAll(
+    expanded ? ".network button" : "#miniGraph button",
+  )) {
+    const s = btn.dataset.skill,
+      item = skillData(w, i, s);
+    if (btn.firstChild.textContent !== item.name)
+      btn.firstChild.textContent = item.name;
+    if (btn.lastChild.textContent !== item.value)
+      btn.lastChild.textContent = item.value;
+    btn.setAttribute("aria-pressed", s === skill);
+    btn.classList.toggle(
+      "acting",
+      (s === "avoid" &&
+        norm(w.k === "flocking" ? r.obstacle : r.avoid) > 0.01) ||
+        (s === "limit" && norm(r.sum) > w.p.speed) ||
+        (s === "separate" && norm(r.separation) > 0.01),
+    );
+  }
+  if (!expanded) return;
+  put("context", scenes[w.k] + " · " + fixed(w.t) + " s");
+  put("command", cmd);
+  put("pool", limits.join("  ·  "));
+  put("scope", cfg.scope);
+  put("fn", data.fn);
+  put("algorithm", data.code);
   put(
     "reviews",
-    ["定义", "编写", "自审", "语法检查"]
-      .map((item, j) => item + " × " + config.stages[j])
-      .join("  →  "),
+    "本地复现记录　" +
+      ["定义", "编写", "自审", "语法检查"]
+        .map((item, j) => item + " × " + cfg.stages[j])
+        .join("  →  "),
   );
-  equation(
-    "algorithm",
-    data.code
-      .replaceAll("<", "&lt;")
-      .replace(
-        /(goal|command|avoid|seek|align|neighbors|combined)(?= [+=])/g,
-        "<b>$1</b>",
-      )
-      .replace(
-        /(limit|filter|rotate|shapePoint|cos|sin)(?=[ (])/g,
-        "<em>$1</em>",
-      ),
-  );
-  put("currentLaw", "机器人 " + num(i) + " · " + data.title);
-  equation("equation", data.formula);
-  put("reason", data.explain);
-  put(
-    "speedCheck",
-    "指令 " + fixed(norm(r.next)) + " / " + fixed(w.p.speed) + " m/s",
-  );
-  put("gapCheck", "净间距 " + fixed(r.gap) + " m");
-  el("gapCheck").classList.toggle("risk", r.gap < 0);
-  put("avoidCheck", "避障修正 " + fixed(norm(r.avoid)) + " m/s");
-  put(
-    "stamp",
-    "最近 " + Math.min(w.t, 4.5).toFixed(1) + " s · 绿色为选中机器人",
-  );
+  put("currentLaw", "机器人 " + num(i) + " · " + data.name);
+  put("magnitude", data.value);
+  put("equation", data.formula);
+  put("reason", data.reason);
+  drawDiagram(w, i, skill);
+  put("stamp", "最近 " + Math.min(w.t, 4.5).toFixed(1) + " s");
   sequence(el("sequence"), w, i, 4);
-  put("outcome", name + "  " + fixed(value) + " m");
-  put(
-    "assessment",
-    "集群最小净间距 " +
-      fixed(gap) +
-      " m。" +
-      (gap < 0
-        ? "出现重叠，可提高避障权重或减少机器人数量。"
-        : "机器人 " + num(i) + " " + taskDetail(w, i).label + "。"),
-  );
+  put("outcome", name + "  " + summary);
+  put("assessment", extra + " · 最小净间距 " + fixed(w.minGap) + " m");
 }
