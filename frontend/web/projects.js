@@ -15,7 +15,7 @@ function showProject() {
   const selected = new URL(location.href).searchParams.get('project');
   const entry = catalog.find(item => item.url === selected) || catalog[0];
   if (!entry) {
-    note.textContent = '首页收录项目后，可在这里打开。';
+    note.textContent = '网页目录收录项目后，可在这里打开。';
     return;
   }
 

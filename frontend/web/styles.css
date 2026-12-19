@@ -98,8 +98,9 @@ nav a:hover { color: var(--cyan); text-decoration: underline; text-underline-off
 .target-grid b { display: block; height: 34px; background: #46d9f826; border: 1px solid #46d9f850; border-radius: 4px; }
 
 .directory, .contribute { scroll-margin-top: 24px; }
+.directory-page { margin-block-start: clamp(26px, 4vw, 52px); }
 .section-head { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 18px; }
-h2 { font-size: clamp(1.55rem, 4vw, 2rem); line-height: 1.25; }
+.directory h1, h2 { font-size: clamp(1.55rem, 4vw, 2rem); line-height: 1.25; }
 h3 { font-size: 1.08rem; }
 #result-count, .empty p, .guide-grid p, .entry-card p { color: var(--muted); margin-top: 5px; }
 .empty { display: flex; align-items: center; gap: 18px; padding: 30px 34px; min-height: 126px; border: 1px dashed var(--edge); border-radius: 14px; background: var(--panel); }
