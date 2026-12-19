@@ -59,7 +59,7 @@ function renderState() {
   refreshControls();
   if (replay) return;
   renderLiveHeader(state);
-  renderFrame(state);
+  renderFrame(state, {smooth: state.status === 'running'});
   $('modelSource').textContent = activeRun || latest !== example
     ? modelLabel + ' · 二维仿真' : '第 10001 回合模型 · 示例记录';
   $('downloadRun').disabled = !['success', 'timeout'].includes(state.status);
@@ -109,10 +109,11 @@ async function run() {
   starting = true;
   $('toast').textContent = '';
   refreshControls();
+  const selectedConfig = config();
   try {
-    const {id} = await api('/runs', {...config(), replace: activeRun});
+    const {id} = await api('/runs', {...selectedConfig, replace: activeRun});
     activeRun = id;
-    state = {...state, status: 'queued', message: '正在准备本轮仿真…'};
+    state = {status: 'queued', message: '正在准备本轮仿真…', frame: null, series: [], config: selectedConfig};
     comparison = resultView(latest);
     leaveReplay();
     void poll(id);
@@ -198,7 +199,7 @@ function renderReplay() {
   $('message').textContent = '回放已保存的仿真画面';
   $('modelSource').textContent = record === example ? '第 10001 回合模型 · 示例记录' : '本次网页仿真记录';
   $('downloadRun').disabled = false;
-  renderFrame(replayView());
+  renderFrame(replayView(), {playing: timer !== null});
 }
 
 function pauseReplay() {
@@ -287,7 +288,7 @@ $('reset').onclick = () => {
   void run();
 };
 for (const action of ['pause', 'resume', 'stop']) $(action).onclick = () => control(action);
-$('sensors').onchange = () => drawWorld(replay ? replayView() : state);
+$('sensors').onchange = () => presentWorld(replay ? replayView() : state, false);
 $('compare').onchange = () => drawCharts(state);
 $('downloadRun').onclick = event => {
   event.preventDefault();

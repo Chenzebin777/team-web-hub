@@ -105,21 +105,12 @@ function drawTrack(ctx, points, track, width, markerSize) {
   if (points.length) drawMarker(ctx, ...points[points.length - 1], track.shape, track.color, markerSize + 1, true);
 }
 
-function drawWorld(s) {
-  const canvas = $('world');
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width, h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-  const f = s.frame;
-  if (!f) {
-    mapTransform = null;
-    ctx.fillStyle = palette['plot-muted'];
-    ctx.font = '24px Microsoft YaHei';
-    ctx.textAlign = 'center';
-    ctx.fillText('点击“应用并运行”开始', w / 2, h / 2);
-    refreshZoom();
-    return;
-  }
+const gridLayer = document.createElement('canvas');
+const trailLayer = document.createElement('canvas');
+let gridKey;
+let trailView;
+
+function drawWorldGrid(ctx, w, h, f) {
   const margin = 84;
   const scale = Math.min((w - 2 * margin) / f.width, (h - 2 * margin) / f.height);
   const x = p => margin + p[0] * scale;
@@ -148,7 +139,32 @@ function drawWorld(s) {
   ctx.rotate(-Math.PI / 2);
   ctx.fillText('纵向位置 / m', 0, 0);
   ctx.restore();
+}
 
+function drawWorld(view, pose = view.frame) {
+  const canvas = $('world');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  if (!pose) {
+    ctx.fillStyle = palette['plot-muted'];
+    ctx.font = '24px Microsoft YaHei';
+    ctx.textAlign = 'center';
+    ctx.fillText('等待本轮仿真画面', w / 2, h / 2);
+    refreshZoom();
+    return;
+  }
+  const key = [w, h, pose.width, pose.height].join('/');
+  if (key !== gridKey) {
+    gridKey = key;
+    trailView = null;
+    gridLayer.width = trailLayer.width = w;
+    gridLayer.height = trailLayer.height = h;
+    drawWorldGrid(gridLayer.getContext('2d'), w, h, pose);
+  }
+  ctx.drawImage(gridLayer, 0, 0);
+  const {x, y, scale} = mapTransform;
+  const point = pos => [x(pos), y(pos)];
   function ring(position, radius, color, dash = []) {
     ctx.save();
     ctx.setLineDash(dash);
@@ -160,7 +176,7 @@ function drawWorld(s) {
     ctx.restore();
   }
 
-  for (const obstacle of f.obstacles) {
+  for (const obstacle of pose.obstacles) {
     const [ox, oy] = point(obstacle.pos);
     const radius = obstacle.radius * scale;
     ctx.save();
@@ -169,31 +185,94 @@ function drawWorld(s) {
     ctx.clip();
     ctx.fillStyle = palette['obstacle-fill'];
     ctx.fillRect(ox - radius, oy - radius, 2 * radius, 2 * radius);
+    ctx.strokeStyle = palette['obstacle-edge'];
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
     for (let offset = -2 * radius; offset <= 2 * radius; offset += 9) {
-      strokeTrack(ctx, [[ox + offset - radius, oy + radius], [ox + offset + radius, oy - radius]], palette['obstacle-edge'], [], 1.7);
+      ctx.moveTo(ox + offset - radius, oy + radius);
+      ctx.lineTo(ox + offset + radius, oy - radius);
     }
+    ctx.stroke();
     ctx.restore();
     ring(obstacle.pos, obstacle.radius, palette['obstacle-edge']);
   }
 
-  const rows = s.series || [];
+  if (trailView !== view) {
+    trailView = view;
+    const trail = trailLayer.getContext('2d');
+    trail.clearRect(0, 0, w, h);
+    const rows = view.series || [];
+    tracks.forEach((track, index) => {
+      drawTrack(trail, rows.map(row => point(row.hunters[index])), track, 3, 3.6);
+    });
+    strokeTrack(trail, rows.map(row => point(row.targets[0])), palette['target'], [], 3.1);
+  }
+  ctx.drawImage(trailLayer, 0, 0);
+  const showSensors = $('sensors').checked;
   tracks.forEach((track, index) => {
-    const agent = f.hunters[index];
+    const agent = pose.hunters[index];
     if (!agent) return;
-    if ($('sensors').checked && Number.isFinite(agent.sensor) && Number.isFinite(agent.radius)) {
+    if (showSensors && Number.isFinite(agent.sensor) && Number.isFinite(agent.radius)) {
       ring(agent.pos, agent.sensor, track.color + '65', [4, 6]);
       ring(agent.pos, agent.radius, track.color);
     }
-    drawTrack(ctx, rows.map(row => point(row.hunters[index])), track, 3, 3.6);
     drawMarker(ctx, ...point(agent.pos), track.shape, track.color, 8, true);
   });
-  const target = f.targets[0];
+  const target = pose.targets[0];
   if (target) {
-    strokeTrack(ctx, rows.map(row => point(row.targets[0])), palette['target'], [], 3.1);
-    ring(target.pos, f.jamming_radius, palette['target'] + '95', [6, 5]);
+    ring(target.pos, pose.jamming_radius, palette['target'] + '95', [6, 5]);
     drawMarker(ctx, ...point(target.pos), 'circle', palette['target'], 7, true);
   }
   refreshZoom();
+}
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let drawnPose = null;
+let worldAnimation = 0;
+let lastFrameArrival = 0;
+
+function interpolatePositions(previous, current, progress) {
+  return current.map((item, index) => {
+    const start = previous[index]?.pos;
+    return start ? {...item, pos: item.pos.map((value, axis) => start[axis] + (value - start[axis]) * progress)} : item;
+  });
+}
+
+function presentWorld(view, smooth) {
+  cancelAnimationFrame(worldAnimation);
+  const frame = view.frame;
+  const from = drawnPose;
+  const now = performance.now();
+  const duration = Math.max(120, Math.min(550, now - lastFrameArrival));
+  lastFrameArrival = now;
+  if (!smooth || !frame || !from || frame.step <= from.step || reducedMotion.matches) {
+    drawnPose = frame;
+    drawWorld(view);
+    return;
+  }
+  const {top, bottom} = $('world').getBoundingClientRect();
+  if ((bottom <= 0 || top >= innerHeight) && !$('trajectoryDialog').open) {
+    drawnPose = frame;
+    drawWorld(view);
+    return;
+  }
+  let lastPaint = now;
+  function animate(time) {
+    const progress = Math.min(1, (time - now) / duration);
+    if (progress === 1 || time - lastPaint >= 1000 / 30 - 1) {
+      lastPaint = time;
+      drawnPose = progress === 1 ? frame : {
+        ...frame,
+        step: from.step,
+        hunters: interpolatePositions(from.hunters, frame.hunters, progress),
+        targets: interpolatePositions(from.targets, frame.targets, progress),
+        obstacles: interpolatePositions(from.obstacles, frame.obstacles, progress),
+      };
+      drawWorld(view, drawnPose);
+    }
+    if (progress < 1) worldAnimation = requestAnimationFrame(animate);
+  }
+  worldAnimation = requestAnimationFrame(animate);
 }
 
 function trajectoryLegend() {
@@ -324,7 +403,7 @@ const agentPlotObserver = new IntersectionObserver(([entry]) => {
 agentPlotObserver.observe($('agentPlots'));
 
 $('world').onclick = event => {
-  const frame = replay ? replay.record.frames[replay.index] : state?.frame;
+  const frame = drawnPose;
   if (!frame || !mapTransform) return;
   const canvas = event.currentTarget;
   const rect = canvas.getBoundingClientRect();
@@ -343,26 +422,30 @@ $('world').onclick = event => {
   $('detail').textContent = `障碍物 ${index + 1}，位置 (${position})，半径 ${obstacle.radius.toFixed(3)}，速度 ${speed}。`;
 };
 
-function renderFrame(s) {
-  if (!s?.frame) return;
+let lastChartPaint = -Infinity;
+function renderFrame(s, {smooth = false, playing = smooth} = {}) {
   const f = s.frame;
-  const target = f.targets[0];
+  const target = f?.targets[0];
   const print = (num, precision = 0) => Number.isFinite(num) ? num.toFixed(precision) : '—';
-  $('steps').textContent = f.step + ' / ' + s.config.horizon;
-  $('cost').textContent = print(f.cost_per_agent ?? s.series.at(-1)?.cost, 3);
-  $('reward').textContent = print(f.reward_sum ?? s.series.at(-1)?.reward, 2);
-  $('strict').textContent = print(f.strict_calls);
-  $('qp').textContent = print(f.qp_failures);
-  $('collision').textContent = print(f.global_collision_counter);
+  $('steps').textContent = (f?.step ?? 0) + ' / ' + s.config.horizon;
+  $('cost').textContent = print(f?.cost_per_agent ?? s.series.at(-1)?.cost, 3);
+  $('reward').textContent = print(f?.reward_sum ?? s.series.at(-1)?.reward, 2);
+  $('strict').textContent = print(f?.strict_calls);
+  $('qp').textContent = print(f?.qp_failures);
+  $('collision').textContent = print(f?.global_collision_counter);
   const showInterference = Number.isFinite(target?.interference) && target.threshold > 0;
   $('interference').textContent = showInterference ? print(target.interference) + ' / ' + target.threshold : '—';
   $('jam').style.width = showInterference ? Math.min(100, 100 * target.interference / target.threshold) + '%' : '0%';
   $('current').textContent = '当前运行参数：seed=' + s.config.seed + '，δ=' + s.config.delta +
     '，障碍物' + s.config.obstacles + '个，速度' + s.config.obstacle_speed + '。';
-  drawWorld(s);
-  drawCharts(s);
+  presentWorld(s, smooth);
   agentPlotView = s;
-  if (agentPlotsVisible) drawAgentCharts(s);
+  const now = performance.now();
+  if (!playing || now - lastChartPaint >= 200) {
+    lastChartPaint = now;
+    drawCharts(s);
+    if (agentPlotsVisible) drawAgentCharts(s);
+  }
 }
 
 function renderLiveHeader(s) {

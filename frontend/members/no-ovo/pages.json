@@ -3,7 +3,7 @@
   "pages": [
     {
       "title": "ARBoids 多USV协同目标防御仿真调参台",
-      "category": "项目演示",
+      "category": "实验演示",
       "description": "复现 ARBoids（RA-L 2026）多无人艇目标防御：可调参数的实时仿真、静水与洋流双场景协同拦截轨迹与艇间距离曲线，支持进度条回放。",
       "url": "https://no-ovo.github.io/arboids-demo/"
     }
