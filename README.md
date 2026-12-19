@@ -6,8 +6,8 @@
 
 ```text
 frontend/
-  web/       团队首页的 HTML、CSS 和 JavaScript
-  members/   成员网页、仿真回放及首页目录配置
+  web/       展示首页、网页目录和项目切换页
+  members/   成员网页、仿真回放及目录配置
 backend/
   server.py  Python 仿真接口和网站服务
 build.mjs    构建前端，输出到 dist/
@@ -50,7 +50,7 @@ start.py     准备依赖并启动前后端
 
 在站点仓库根目录运行 `node build.mjs`（需要 Node.js 22 或更高版本），再打开 `dist/index.html`。构建会汇总所有成员的网页，并复制各自的静态资源。`dist/` 是可发布的静态站点目录，由构建生成。
 
-成员把网页文件和 `pages.json` 一起提交到 GitHub，合并到 `main` 后，在 Render 的服务页选择 **Manual Deploy → Deploy latest commit**。发布后，汇总站首页会显示新入口。打开一个项目后，可以在顶部切换演示，也可以单独打开当前项目。需要独立 Python 或 Node.js 后端的演示，可把服务部署在自己的网址，再通过 `url` 登记到同一个首页。
+成员把网页文件和 `pages.json` 一起提交到 GitHub，合并到 `main` 后，在 Render 的服务页选择 **Manual Deploy → Deploy latest commit**。发布后，网页目录会显示新入口。打开一个项目后，可以在顶部切换演示，也可以单独打开当前项目。需要独立 Python 或 Node.js 后端的演示，可把服务部署在自己的网址，再通过 `url` 登记到同一个目录。
 
 ## 运行 SCOPE 仿真实验
 
@@ -60,7 +60,7 @@ start.py     准备依赖并启动前后端
 py -3.12 -B start.py
 ```
 
-启动脚本构建首页，并在首次运行时下载固定版本的 SCOPE、作者预训练检查点和缺少的 CPU 依赖。浏览器打开 `http://127.0.0.1:8792/`，从首页进入 SCOPE 论文演示，即可调参、运行和回放。已有本地 SCOPE 环境或训练检查点时，可以指定实际路径：
+启动脚本构建站点，并在首次运行时下载固定版本的 SCOPE、作者预训练检查点和缺少的 CPU 依赖。浏览器打开 `http://127.0.0.1:8792/`，点「进入网页目录」后打开 SCOPE 论文演示，即可调参、运行和回放。已有本地 SCOPE 环境或训练检查点时，可以指定实际路径：
 
 ```powershell
 py -3.12 -B start.py --scope-repo "C:/path/to/SCOPE" --checkpoint "D:/path/to/checkpoint"

@@ -3,20 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从一个首页浏览科创小组成员的网页作品。">
+  <meta name="description" content="浏览空地协同目标跟踪小组的论文项目、演示和笔记。">
   <title>空地协同目标跟踪论文展示</title>
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script defer src="catalog.js"></script>
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script>
+    if (location.hash === '#directory' || location.hash === '#contribute') {
+      location.replace('directory.html' + location.hash);
+    }
+  </script>
 </head>
 <body>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"></span>空地协同目标跟踪论文展示</a>
-      <nav aria-label="站内导航">
-        <a href="#directory">网页目录</a>
-        <a href="#contribute">收录方式</a>
-      </nav>
+      <span class="brand"><span class="brand-mark" aria-hidden="true"></span>空地协同目标跟踪论文展示</span>
     </div>
   </header>
 
@@ -24,8 +23,8 @@
     <section class="hero" aria-labelledby="page-title">
       <div class="hero-copy">
         <h1 id="page-title">空地协同目标跟踪论文展示</h1>
-        <p>在同一个首页，打开每位成员的项目、演示和笔记。</p>
-        <a class="button button-primary" href="#contribute">收录我的网页</a>
+        <p>浏览小组成员的论文项目、交互演示和学习笔记。</p>
+        <a class="button button-primary" href="directory.html">进入网页目录</a>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="art-window source source-top"><i></i><i></i><i></i><b></b><em></em></div>
@@ -37,32 +36,6 @@
         <div class="art-window target"><i></i><i></i><i></i><div class="target-grid"><b></b><b></b><b></b><b></b></div></div>
       </div>
     </section>
-
-    <section class="directory" id="directory" aria-labelledby="directory-title">
-      <div class="section-head">
-        <div><h2 id="directory-title">网页目录</h2><p id="result-count" role="status" aria-live="polite"></p></div>
-        <div class="filters" hidden>
-          <label class="search"><span class="sr-only">搜索网页</span><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="搜索网页或成员"></label>
-          <label class="category"><span class="sr-only">筛选类别</span><select id="category"><option value="">全部分类</option></select></label>
-        </div>
-      </div>
-      <ul id="entries" class="entries" hidden></ul>
-      <div class="empty" id="empty" hidden>
-        <span class="empty-icon" aria-hidden="true"></span>
-        <div><h3 id="empty-title"></h3><p id="empty-detail"></p></div>
-      </div>
-      <noscript><p>开启 JavaScript 后即可浏览网页目录。</p></noscript>
-    </section>
-
-    <section class="contribute" id="contribute" aria-labelledby="contribute-title">
-      <h2 id="contribute-title">收录方式</h2>
-      <div class="guide-grid">
-        <article><h3>已有在线网址</h3><p>在仓库自己的成员目录里登记网页名称和网址，提交更新后就能收录到首页。</p></article>
-        <article><h3>只有本地 HTML</h3><p>把网页和它使用的图片、样式、脚本放进自己的成员目录，再登记 HTML 入口。</p></article>
-      </div>
-    </section>
   </main>
-
-  <footer class="wrap site-footer">空地协同目标跟踪论文展示</footer>
 </body>
 </html>
