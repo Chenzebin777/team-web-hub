@@ -13,9 +13,13 @@ function makeCard(entry) {
   const item = document.createElement('li');
   const link = document.createElement('a');
   link.className = 'entry-card';
-  const project = new URL('projects.html', document.baseURI);
-  project.searchParams.set('project', entry.path);
-  link.href = project.href;
+  if (entry.path.startsWith('works/')) {
+    const project = new URL('projects.html', document.baseURI);
+    project.searchParams.set('project', entry.path);
+    link.href = project.href;
+  } else {
+    link.href = entry.url.href;
+  }
   link.target = '_top';
 
   const label = document.createElement('span');
