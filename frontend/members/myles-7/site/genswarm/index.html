@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GenSwarm · 多机器人集群行为生成与控制</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg
+          width="35"
+          height="35"
+          viewBox="0 0 36 36"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <path
+            d="M18 3 33 14 27 31H9L3 14Z M18 3V18L3 14M33 14 18 18 9 31M18 18 27 31"
+          />
+          <g fill="#52e4ff">
+            <circle cx="18" cy="3" r="2" />
+            <circle cx="33" cy="14" r="2" />
+            <circle cx="27" cy="31" r="2" />
+            <circle cx="9" cy="31" r="2" />
+            <circle cx="3" cy="14" r="2" />
+          </g></svg
+        >GenSwarm <small>多机器人集群行为生成与控制</small>
+      </h1>
+      <div class="segment">
+        <button id="live">实时仿真</button><button id="replay">实验回放</button>
+      </div>
+    </header>
+    <nav aria-label="场景"></nav>
+    <main>
+      <aside id="controls">
+        <div class="row">
+          <h2 id="controlTitle">实验参数</h2>
+          <button id="defaults">恢复默认</button
+          ><button id="closePanel">收起</button>
+        </div>
+        <div id="inputs"></div>
+        <p id="note"></p>
+        <button id="method">论文方法 ↗</button>
+      </aside>
+      <section id="stage">
+        <div class="row">
+          <h2 id="scene"></h2>
+          <button id="quick" aria-controls="controls" aria-expanded="false">
+            调参</button
+          ><span id="clock"></span>
+        </div>
+        <div id="map">
+          <canvas id="world" aria-label="仿真轨迹，点击机器人查看原理"></canvas>
+        </div>
+        <div id="legend"></div>
+        <div class="row tools">
+          <button id="play">暂停</button><button id="restart">重置</button
+          ><select id="rate" aria-label="播放倍速">
+            <option>0.25×</option>
+            <option>0.5×</option>
+            <option selected>1×</option>
+            <option>2×</option></select
+          ><input
+            type="range"
+            id="seek"
+            min="0"
+            step="1"
+            aria-label="实验进度"
+            hidden
+          /><label><input id="trails" type="checkbox" checked />轨迹</label
+          ><button id="expand">放大</button>
+        </div>
+      </section>
+      <aside id="info">
+        <div class="row">
+          <h2>实时原理</h2>
+          <select id="agent" aria-label="选中机器人"></select>
+        </div>
+        <div class="focus">
+          <strong id="behavior"></strong>
+          <p id="explain"></p>
+        </div>
+        <h3 id="law"></h3>
+        <div id="formula"></div>
+        <div id="values"></div>
+        <div class="trend">
+          <div class="row">
+            <h3 id="indicator"></h3>
+            <b id="reading"></b>
+          </div>
+          <canvas id="plot" aria-label="集群指标随时间变化"></canvas>
+          <div class="row axis">
+            <span id="start"></span><span id="end"></span>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <dialog>
+      <form method="dialog">
+        <div class="row">
+          <h2>GenSwarm 论文方法</h2>
+          <button>关闭</button>
+        </div>
+      </form>
+      <p>任务描述 → 任务分解与分配 → 全局及局部技能生成 → 控制执行与仿真评估</p>
+      <p>
+        GenSwarm
+        利用大语言模型把自然语言任务拆解为机器人可执行的技能。全局规划确定分工和目标，局部策略根据环境与邻近机器人调整运动。
+      </p>
+      <p>
+        实时仿真使用浏览器内的简化控制律，展示执行阶段的运动与避障。实验回放读取本地
+        GenSwarm 复现实验导出的采样轨迹，按原记录时间播放。
+      </p>
+      <p>
+        <a
+          href="https://github.com/WindyLab/GenSwarm"
+          target="_blank"
+          rel="noopener"
+          >研究项目与论文 · WindyLab / GenSwarm ↗</a
+        >
+      </p>
+    </dialog>
+    <script src="js/records.js"></script>
+    <script src="js/model.js"></script>
+    <script src="js/view.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

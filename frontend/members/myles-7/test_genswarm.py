@@ -1,0 +1,118 @@
+import os
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+DIST = Path(__file__).resolve().parents[3] / "dist"
+ENTRY = "works/myles-7/genswarm/index.html"
+
+
+def check_layout(page, width, height):
+    page.set_viewport_size(dict(width=width, height=height))
+    page.wait_for_timeout(100)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if width < 760:
+        page.locator("#quick").click()
+        assert page.locator("#controls.open").is_visible()
+        page.locator("#closePanel").click()
+    if width >= 1366:
+        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+        assert page.evaluate("Array.from(document.querySelectorAll('aside')).every(e => e.scrollHeight <= e.clientHeight)")
+
+
+def check_scene(page, key):
+    page.locator(f'[data-key="{key}"]').click()
+    page.locator("#play").click()
+    assert page.evaluate("!playing && world.k") == key
+    assert 5 <= page.locator("#inputs .field").count() <= 7
+    for field in page.locator("#inputs input").all():
+        name = field.get_attribute("id")
+        previous = field.input_value()
+        field.press("ArrowRight")
+        assert previous != field.input_value(), name
+        assert page.evaluate("id => world.p[id] === +el(id).value", name)
+    page.locator("#agent").select_option("2")
+    assert page.evaluate("selected") == 2
+    if key == "shaping":
+        for shape in range(4):
+            page.locator("#shape").select_option(str(shape))
+            assert page.evaluate("new Set(world.robots.map(r=>r.goal.join())).size===world.p.count")
+    if key == "encircling":
+        point = page.evaluate("""() => {
+            const canvas=el('world'),a=canvas.getBoundingClientRect(),s=scaleOf(a.width,a.height)
+            return [a.x+a.width/2+world.target[0]*s,a.y+a.height/2-world.target[1]*s]
+        }""")
+        old = page.evaluate("world.target")
+        page.mouse.move(*point)
+        page.mouse.down()
+        page.mouse.move(point[0]+30, point[1]+20, steps=5)
+        page.mouse.up()
+        assert page.evaluate("world.target") != old
+        page.wait_for_timeout(100)
+        assert page.evaluate("el('formula').textContent.includes(fixed(Math.abs(distance(world.robots[selected].pos,world.target)-world.p.radius)))")
+    count = page.evaluate("world.obs.length")
+    box = page.locator("#world").bounding_box()
+    for n in [count + 1, count]:
+        page.mouse.click(box["x"] + box["width"]/2 + box["height"]*.36,
+                         box["y"] + box["height"]*.14)
+        assert page.evaluate("world.obs.length") == n
+    page.locator("#restart").click()
+    page.wait_for_function("world.t > .15")
+    page.locator("#play").click()
+    timestamp = page.evaluate("world.t")
+    page.wait_for_timeout(100)
+    assert page.evaluate("world.t") == timestamp
+    page.locator("#replay").click()
+    page.locator("#seek").press("End")
+    assert page.evaluate("!playing && world.t===records[key].frames.at(-1)[0]")
+    assert page.evaluate("!document.querySelector('#inputs input')")
+    assert page.evaluate("historyReplay.every(pair=>pair.every(Number.isFinite))")
+    page.locator("#seek").press("Home")
+    assert page.evaluate("world.t") == 0
+    page.locator("#play").click()
+    page.wait_for_function("world.index > 0")
+    page.locator("#live").click()
+    assert page.evaluate("world.p.count===+el('count').value && !world.recorded")
+    page.locator("#defaults").click()
+    assert page.evaluate("world.p.count===defaults(key).count")
+    print(key, "OK")
+
+
+def run():
+    handler = partial(SimpleHTTPRequestHandler, directory=str(DIST))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}/"
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        page = browser.new_page(viewport=dict(width=1366, height=768))
+        page.set_default_timeout(5000)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+        page.goto(base)
+        page.locator(".entry-card").filter(has_text="GenSwarm").click()
+        frame = page.frame_locator("#project-page")
+        frame.locator("#world").wait_for()
+        frame.locator('[data-key="encircling"]').click()
+        assert frame.locator("#radius").is_visible()
+        assert page.locator("#project-direct").get_attribute("href") == base + ENTRY
+        page.goto(base + ENTRY)
+        for key in ["shaping", "flocking", "encircling", "crossing"]:
+            check_scene(page, key)
+            for width, height in [(1920,1080),(1366,768),(390,844)]:
+                check_layout(page, width, height)
+            page.set_viewport_size(dict(width=1366,height=768))
+        page.locator("#expand").click()
+        page.keyboard.press("Escape")
+        assert not page.locator("#stage.large").count()
+        page.goto((DIST / ENTRY).as_uri())
+        page.wait_for_function("world.t>0")
+        assert not errors, errors
+        browser.close()
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    run()
