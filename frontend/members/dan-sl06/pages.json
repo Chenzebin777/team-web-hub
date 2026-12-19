@@ -1,0 +1,11 @@
+{
+  "member": "Dan-sl06",
+  "pages": [
+    {
+      "title": "Fast-Capture：多无人机协同围捕交互式演示",
+      "category": "实验演示",
+      "description": "依据 RViz 论文图复现的四无人机围捕演示。可调无人机速度、目标速度、感知半径、围捕半径与安全距离，支持播放/暂停/重置、轨迹与指标曲线、CSV 导出。",
+      "path": "index.html"
+    }
+  ]
+}

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Fast-Capture 论文图复现：还原 paper_figure.rviz 的多无人机围捕场景，五个参数真实可调" />
+  <title>Fast-Capture · 论文图复现交互演示</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f4f6f9'/%3E%3Cpath d='M10 40 L28 30 L44 34 L56 26' stroke='%232563eb' stroke-width='4' fill='none'/%3E%3Ccircle cx='52' cy='26' r='5' fill='%23dc2626'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>空地协同目标跟踪展示</h1>
+        <p>Fast-Capture · 论文图复现（paper_figure.rviz）</p>
+      </div>
+    </div>
+    <div class="header-center">
+      <button class="tab-link" id="switchDemoBtn" type="button">切换演示</button>
+      <div class="demo-select" title="当前演示">
+        <strong>SCOPE:</strong> 用于多无人机追逃中高效围捕的安全约束在线前瞻执行 · Chenzebin777
+        <span aria-hidden="true">▾</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="status-badge" id="globalStatus"><i></i> 就绪</span>
+      <button class="open-btn" id="openAloneBtn" type="button">单独打开</button>
+      <button class="ghost-btn" id="helpBtn" type="button">说明</button>
+    </div>
+  </header>
+
+  <div class="context-bar">
+    <span>实验演示</span>
+    <span class="sep">/</span>
+    <span>论文轨迹图复现 · 纯前端仿真</span>
+    <span class="context-spacer"></span>
+    <span class="context-hint">场景依据 paper_figure.rviz 布置，数据均在浏览器内生成</span>
+    <a class="context-repo" href="https://github.com/SWUST-ICAA/Fast-Capture" target="_blank" rel="noreferrer">原项目仓库 ↗</a>
+  </div>
+
+  <main class="workspace">
+    <!-- 左侧参数面板 -->
+    <aside class="panel controls" aria-label="实验参数">
+      <div class="panel-head">
+        <h2>实验参数</h2>
+        <span class="panel-tag">实时生效</span>
+      </div>
+
+      <div class="group-title">围捕参数</div>
+      <div class="control-group">
+        <div class="control-row vertical" data-param="uavSpeed">
+          <div class="control-label"><span>无人机速度</span><output id="uavSpeedOut">2.60 m/s</output></div>
+          <input id="uavSpeedInput" type="range" min="0.8" max="5" step="0.1" value="2.6" />
+          <div class="range-scale"><span>0.8</span><span>5.0 m/s</span></div>
+        </div>
+
+        <div class="control-row vertical" data-param="targetSpeed">
+          <div class="control-label"><span>目标速度</span><output id="targetSpeedOut">0.95 m/s</output></div>
+          <input id="targetSpeedInput" type="range" min="0.2" max="3" step="0.05" value="0.95" />
+          <div class="range-scale"><span>0.2</span><span>3.0 m/s</span></div>
+        </div>
+
+        <div class="control-row vertical" data-param="senseRadius">
+          <div class="control-label"><span>感知半径</span><output id="senseRadiusOut">1.15 m</output></div>
+          <input id="senseRadiusInput" type="range" min="0.3" max="2.5" step="0.05" value="1.15" />
+          <div class="range-scale"><span>0.3</span><span>2.5 m</span></div>
+        </div>
+
+        <div class="control-row vertical" data-param="captureRadius">
+          <div class="control-label"><span>围捕半径</span><output id="captureRadiusOut">0.62 m</output></div>
+          <input id="captureRadiusInput" type="range" min="0.3" max="1.2" step="0.02" value="0.62" />
+          <div class="range-scale"><span>0.3</span><span>1.2 m</span></div>
+        </div>
+
+        <div class="control-row vertical" data-param="safetyDistance">
+          <div class="control-label"><span>安全距离</span><output id="safetyDistanceOut">0.20 m</output></div>
+          <input id="safetyDistanceInput" type="range" min="0.05" max="0.5" step="0.01" value="0.2" />
+          <div class="range-scale"><span>0.05</span><span>0.50 m</span></div>
+        </div>
+      </div>
+
+      <details class="advanced" id="advancedBox">
+        <summary>高级参数（障碍物、估计、时间步…）</summary>
+        <div class="control-group">
+          <label class="control-row" for="seedInput">
+            <span>随机种子</span>
+            <input id="seedInput" type="number" min="1" max="9999" step="1" value="14" />
+          </label>
+          <div class="control-row vertical" data-param="obstacles">
+            <div class="control-label"><span>障碍物数量</span><output id="obstaclesOut">13</output></div>
+            <input id="obstaclesInput" type="range" min="0" max="13" step="1" value="13" />
+            <div class="range-scale"><span>0</span><span>13</span></div>
+          </div>
+          <div class="control-row vertical" data-param="uavs">
+            <div class="control-label"><span>无人机数量</span><output id="uavsOut">4</output></div>
+            <input id="uavsInput" type="range" min="2" max="6" step="1" value="4" />
+            <div class="range-scale"><span>2</span><span>6</span></div>
+          </div>
+          <div class="control-row vertical" data-param="noise">
+            <div class="control-label"><span>目标估计噪声</span><output id="noiseOut">0.020</output></div>
+            <input id="noiseInput" type="range" min="0" max="0.10" step="0.005" value="0.02" />
+            <div class="range-scale"><span>0</span><span>0.10</span></div>
+          </div>
+          <div class="control-row vertical" data-param="slack">
+            <div class="control-label"><span>CBF 松弛量</span><output id="slackOut">0.060</output></div>
+            <input id="slackInput" type="range" min="0.01" max="0.20" step="0.005" value="0.06" />
+            <div class="range-scale"><span>0.01</span><span>0.20</span></div>
+          </div>
+          <div class="control-row vertical" data-param="horizon">
+            <div class="control-label"><span>时间步上限</span><output id="horizonOut">500</output></div>
+            <input id="horizonInput" type="range" min="100" max="800" step="20" value="500" />
+            <div class="range-scale"><span>100</span><span>800</span></div>
+          </div>
+          <div class="control-row vertical" data-param="speed">
+            <div class="control-label"><span>播放速度（步/秒）</span><output id="speedOut">15</output></div>
+            <input id="speedInput" type="range" min="1" max="40" step="1" value="15" />
+            <div class="range-scale"><span>1</span><span>40</span></div>
+          </div>
+        </div>
+      </details>
+
+      <label class="checkbox-row" for="autoRunInput">
+        <input id="autoRunInput" type="checkbox" checked />
+        <span>参数变化后自动重新运行</span>
+      </label>
+
+      <div class="button-stack">
+        <button class="primary-btn" id="runBtn" type="button">应用并运行</button>
+        <button class="secondary-btn" id="defaultBtn" type="button">恢复默认参数</button>
+      </div>
+      <div class="button-grid">
+        <button class="mini-btn" id="pauseBtn" type="button">暂停</button>
+        <button class="mini-btn" id="stepBtn" type="button">单步</button>
+        <button class="mini-btn danger" id="stopBtn" type="button">停止</button>
+      </div>
+
+      <div class="export-block">
+        <div class="panel-head small"><h3>展示与导出</h3></div>
+        <div class="button-grid">
+          <button class="mini-btn" id="expandBtn" type="button">放大轨迹</button>
+          <button class="mini-btn" id="exportBtn" type="button">导出 CSV</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中间轨迹面板：复现 paper_figure.rviz -->
+    <section class="panel stage" id="stagePanel" aria-label="围捕轨迹">
+      <div class="stage-head">
+        <div>
+          <h2 id="stageTitle">本轮达到围捕条件</h2>
+          <p id="stageSubtitle">论文图布局 · 4 架无人机自左侧穿越障碍围捕右侧目标</p>
+        </div>
+        <div class="stage-actions">
+          <span class="chip" id="captureChip">等待围捕</span>
+          <button class="icon-btn" id="closeExpandBtn" type="button" aria-label="退出放大" hidden>✕</button>
+        </div>
+      </div>
+
+      <div class="param-readout" id="paramReadout">当前参数：加载中…</div>
+
+      <div class="canvas-shell">
+        <canvas id="trajectoryCanvas" aria-label="无人机围捕轨迹图（论文图复现）"></canvas>
+        <div class="canvas-overlay top-left">
+          <span class="overlay-pill">世界坐标 / m</span>
+          <span class="overlay-pill" id="overlayStep">步数 0 / 500</span>
+        </div>
+        <div class="legend" id="legend">
+          <span data-uav="1"><i class="dot uav1"></i>无人机 1</span>
+          <span data-uav="2"><i class="dot uav2"></i>无人机 2</span>
+          <span data-uav="3"><i class="dot uav3"></i>无人机 3</span>
+          <span data-uav="4"><i class="dot uav4"></i>无人机 4</span>
+          <span data-uav="5"><i class="dot uav5"></i>无人机 5</span>
+          <span data-uav="6"><i class="dot uav6"></i>无人机 6</span>
+          <span><i class="dot target"></i>目标</span>
+          <span><i class="ring sense"></i>感知范围</span>
+          <span><i class="ring capture"></i>围捕半径</span>
+          <span><i class="ring obstacle"></i>障碍物</span>
+        </div>
+      </div>
+
+      <div class="progress-block">
+        <div class="progress-meta"><span>回合进度</span><span id="progressText">0 / 500</span></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </section>
+
+    <!-- 右侧指标面板 -->
+    <aside class="panel metrics" aria-label="实时指标">
+      <div class="panel-head">
+        <h2>当前回合</h2>
+        <span class="panel-tag" id="metricRunTag">未开始</span>
+      </div>
+
+      <div class="metric-grid">
+        <div class="metric-item">
+          <span class="metric-label">任务步数</span>
+          <strong id="metricSteps">0 <small>/ 500</small></strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">单步控制代价</span>
+          <strong id="metricStepCost">0.00</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">累计团队奖励</span>
+          <strong id="metricTotalCost">0.00</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">CBF 使用次数</span>
+          <strong id="metricCbfCount">0</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">约束超限次数</span>
+          <strong id="metricViolations">0</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">碰撞次数</span>
+          <strong id="metricCollisions">0</strong>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head"><h3>每步控制代价</h3><span id="costNow">0.00</span></div>
+        <canvas id="costChart" aria-label="每步控制代价曲线"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head"><h3>累计团队奖励</h3><span id="rewardNow">0.00</span></div>
+        <canvas id="rewardChart" aria-label="累计团队奖励曲线"></canvas>
+      </div>
+
+      <div class="log-card">
+        <div class="chart-head"><h3>事件日志</h3></div>
+        <ul id="eventLog" aria-live="polite">
+          <li>等待运行…</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <section class="panel analysis" aria-label="实验曲线">
+    <div class="panel-head">
+      <h2>实验曲线</h2>
+      <span class="panel-tag">横轴：时间 / s</span>
+    </div>
+    <div class="chart-grid">
+      <article class="chart-card large">
+        <div class="chart-head"><h3>每步代价</h3><span id="bigCostNow">0.00</span></div>
+        <canvas id="costChartBig" aria-label="每步代价曲线"></canvas>
+      </article>
+      <article class="chart-card large">
+        <div class="chart-head"><h3>CBF 约束激活</h3><span id="bigCbfNow">0</span></div>
+        <canvas id="cbfChart" aria-label="CBF 约束激活曲线"></canvas>
+      </article>
+      <article class="chart-card large">
+        <div class="chart-head"><h3>障碍净间距</h3><span id="bigClearanceNow">0.00 m</span></div>
+        <canvas id="clearanceChart" aria-label="障碍净间距曲线"></canvas>
+      </article>
+      <article class="chart-card large">
+        <div class="chart-head"><h3>累计奖励</h3><span id="bigRewardNow">0.00</span></div>
+        <canvas id="rewardChartBig" aria-label="累计奖励曲线"></canvas>
+      </article>
+    </div>
+  </section>
+
+  <section class="panel history" aria-label="最近完成的参数运行">
+    <div class="panel-head">
+      <h2>最近完成的参数运行</h2>
+      <span class="panel-tag" id="historyCount">0 条记录</span>
+    </div>
+    <p class="history-subtitle">完成一局后自动保存最近 12 组参数，可下载 JSON 或回放。</p>
+    <div class="table-wrap">
+      <table class="run-table">
+        <thead>
+          <tr>
+            <th>无人机速</th><th>目标速</th><th>感知半径</th><th>围捕半径</th><th>安全距离</th>
+            <th>结果</th><th>步数</th><th>数据</th>
+          </tr>
+        </thead>
+        <tbody id="runTableBody">
+          <tr><td colspan="8" class="empty-row">暂无记录，运行一局后自动出现。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>场景依据论文图 paper_figure.rviz 布置；本演示为简化动力学可视化，不等同于论文中的 Fast-Capture 算法实现。</span>
+    <span>Made for GitHub Pages · 纯 HTML / CSS / JavaScript</span>
+  </footer>
+
+  <!-- 使用说明弹层 -->
+  <div class="modal-backdrop" id="helpModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <button class="modal-close" id="closeHelpBtn" type="button" aria-label="关闭">✕</button>
+      <h2 id="helpTitle">使用说明</h2>
+      <p>本页把论文图 <strong>paper_figure.rviz</strong> 的场景搬到了浏览器：白底网格、灰色多边形障碍（矩形/六边形/圆/五边形），4 架无人机从左侧出发，穿越障碍走廊，围捕右侧目标。所有数据在浏览器内生成，不依赖 ROS。</p>
+      <ul>
+        <li><strong>五个核心参数均真实参与计算：</strong>无人机速度决定每步最大位移；目标速度决定目标机动快慢；感知半径决定无人机何时能更新目标估计（超出则估计停在上一时刻）；围捕半径决定成功判定与包围圈大小；安全距离决定避障缓冲与碰撞判定。</li>
+        <li><strong>控制：</strong>“应用并运行”按当前参数重开一局；暂停/单步/停止可观察细节。</li>
+        <li><strong>可视化：</strong>每架无人机周围的浅蓝虚线圈是感知范围；目标周围的粉色虚线圈是围捕半径；障碍物外圈是安全距离。</li>
+        <li><strong>曲线与记录：</strong>下方四图展示每步代价、CBF 激活、障碍净间距和累计奖励；完成回合自动进入运行记录。</li>
+        <li><strong>导出：</strong>可下载当前回合 CSV；页面完全离线。</li>
+      </ul>
+      <p class="modal-note">请勿将本演示的指标直接用于论文或工程结论。它只用于交互展示，不是原始算法复现结果。</p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
