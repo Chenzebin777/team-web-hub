@@ -315,6 +315,14 @@ function drawCharts(view) {
   chart('rewardChart', 'reward', palette['cyan'], view);
 }
 
+let agentPlotView;
+let agentPlotsVisible = false;
+const agentPlotObserver = new IntersectionObserver(([entry]) => {
+  agentPlotsVisible = entry.isIntersecting;
+  if (agentPlotsVisible && agentPlotView) drawAgentCharts(agentPlotView);
+}, {rootMargin: '100px'});
+agentPlotObserver.observe($('agentPlots'));
+
 $('world').onclick = event => {
   const frame = replay ? replay.record.frames[replay.index] : state?.frame;
   if (!frame || !mapTransform) return;
@@ -353,7 +361,8 @@ function renderFrame(s) {
     '，障碍物' + s.config.obstacles + '个，速度' + s.config.obstacle_speed + '。';
   drawWorld(s);
   drawCharts(s);
-  drawAgentCharts(s);
+  agentPlotView = s;
+  if (agentPlotsVisible) drawAgentCharts(s);
 }
 
 function renderLiveHeader(s) {

@@ -115,7 +115,6 @@ async function run() {
     state = {...state, status: 'queued', message: '正在准备本轮仿真…'};
     comparison = resultView(latest);
     leaveReplay();
-    renderState();
     void poll(id);
   } catch (error) {
     $('toast').textContent = error.message;
@@ -131,9 +130,13 @@ async function poll(id) {
     running: '真实模型推理中',
     paused: '推理已暂停',
   };
+  const path = '/runs/' + encodeURIComponent(id);
+  const series = [];
+  let after = -1;
+  let frame = null;
   while (activeRun === id) {
     try {
-      const result = await api('/runs/' + encodeURIComponent(id));
+      const result = await api(path + '?after=' + after);
       if (activeRun !== id) return;
       $('connection').textContent = '';
       if (result.status === 'complete') {
@@ -152,12 +155,18 @@ async function poll(id) {
         renderState();
         return;
       }
-      state = {...result, message: messages[result.status]};
-      renderState();
+      const rows = result.series.filter(row => row.step > after);
+      if (rows.length || result.status !== state.status) {
+        series.push(...rows);
+        after = series.at(-1)?.step ?? -1;
+        frame = result.frame || frame;
+        state = {...result, frame, series, message: messages[result.status]};
+        renderState();
+      }
     } catch (error) {
       if (activeRun === id) $('connection').textContent = '仿真结果连接失败，正在重试。' + error.message;
     }
-    await wait(300);
+    await wait(state.status === 'paused' ? 600 : 180);
   }
 }
 

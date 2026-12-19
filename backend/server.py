@@ -12,10 +12,10 @@ import re
 import sys
 from threading import Thread
 from time import monotonic
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
-from scope_runtime import ScopeRuntime, validate
+from scope_runtime import BOUNDS, ScopeRuntime, validate
 from team_access import TeamAccess
 
 
@@ -122,7 +122,7 @@ class SimulationRuns:
         if len(self.finished) > MAX_RESULTS:
             self.finished.pop(next(iter(self.finished)))
 
-    def get(self, run_id, member):
+    def get(self, run_id, member, after=-1):
         with self.worker.lock:
             self.refresh()
             key = (member, run_id)
@@ -132,13 +132,14 @@ class SimulationRuns:
                 return {"error": "找不到这一轮仿真。"}, HTTPStatus.NOT_FOUND
             state = self.worker.view
             frame = state["frame"]
+            step = frame["step"] if frame else 0
             return {
                 "status": state["status"],
-                "step": frame["step"] if frame else 0,
+                "step": step,
                 "horizon": state["config"]["horizon"],
                 "config": state["config"],
-                "frame": replay_frame(frame) if frame else None,
-                "series": state["series"],
+                "frame": replay_frame(frame) if frame and step > after else None,
+                "series": state["series"][after + 1:],
             }, HTTPStatus.OK
 
     def control(self, run_id, action, member):
@@ -222,7 +223,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().send_head()
 
     def do_GET(self):
-        path = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        path = url.path
         if self.server.cloud and path == "/readyz":
             ready = self.server.runs.ready()
             self.send_json({"ready": ready}, HTTPStatus.OK if ready else HTTPStatus.SERVICE_UNAVAILABLE)
@@ -233,7 +235,14 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/scope/health":
             self.send_json({"ready": self.server.runs.ready(), "model": self.server.model_label})
         elif path.startswith(RUNS_PATH + "/"):
-            self.send_json(*self.server.runs.get(path.rsplit("/", 1)[-1], member))
+            try:
+                after = int(parse_qs(url.query, keep_blank_values=True, max_num_fields=8).get("after", ["-1"])[0])
+                if not -1 <= after <= BOUNDS["horizon"][1]:
+                    raise ValueError
+            except ValueError:
+                self.send_json({"error": "仿真步数游标无效。"}, HTTPStatus.BAD_REQUEST)
+                return
+            self.send_json(*self.server.runs.get(path.rsplit("/", 1)[-1], member, after))
         else:
             super().do_GET()
 
