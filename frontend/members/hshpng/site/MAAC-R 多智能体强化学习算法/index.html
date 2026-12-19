@@ -389,7 +389,7 @@ select {
     <h1>MAAC-R：基于最大互惠奖励的多无人机集群多目标协同跟踪</h1>
     <p>二维仿真 · 参数调整后运行新回合</p>
   </div>
-  <a class="hub-link" href="../../../index.html">返回项目首页</a>
+  <a class="hub-link" href="../../../index.html" target="_top">返回项目首页</a>
   <span class="pill" id="badge" data-state="history">正在载入</span>
 </header>
 <main class="layout">
@@ -790,6 +790,16 @@ const state = {
   mapGeometry: [],
 };
 const plotStore = {};
+const plotIds = ["coveragePlot", "cumulativePlot", "nearestPlot", "neighborsPlot", "coverageChart", "rewardChart"];
+const visiblePlots = new Set();
+let lastPlotPaint = -Infinity;
+const plotObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.isIntersecting) visiblePlots.add(entry.target.id);
+    else visiblePlots.delete(entry.target.id);
+  }
+  if (entries.some(entry => entry.isIntersecting)) drawPlots();
+}, { rootMargin: "100px" });
 
 function clamp(value, low, high) { return Math.min(high, Math.max(low, value)); }
 function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
@@ -1068,16 +1078,13 @@ function applyAndRun() {
     state.frame = 0;
     state.selected = 0;
     setBadge("history", "历史示例");
-    renderAll();
-    startPlayback();
   } else {
     state.run = createLiveRun(config);
     state.frame = 0;
     state.selected = 0;
     setBadge("running", "运行中");
-    renderAll();
-    startPlayback();
   }
+  startPlayback();
 }
 
 function loadDefaultView() {
@@ -1196,8 +1203,9 @@ function renderMap() {
   background.addColorStop(1, "#031426");
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#64b8ff22";
   for (let x = 12; x < width; x += 20) {
-    for (let y = 12; y < height; y += 20) { ctx.fillStyle = "#64b8ff22"; ctx.fillRect(x, y, 1, 1); }
+    for (let y = 12; y < height; y += 20) ctx.fillRect(x, y, 1, 1);
   }
   ctx.save();
   ctx.fillStyle = "#04172b"; ctx.fillRect(x0, y0, size, size);
@@ -1234,10 +1242,11 @@ function renderMap() {
     for (const neighbor of neighbors) line(ctx, state.mapGeometry[state.selected], state.mapGeometry[neighbor], "#6ec7ffaa");
     ctx.setLineDash([]);
   }
+  const visibleTargets = new Set(metrics.observed.flat());
   for (let i = 0; i < targets.length; i++) {
     const xy = mapXY(targets[i]);
-    diamond(ctx, xy, metrics.observed.some(row => row.includes(i)));
-    if (width > 650 && targets.length <= 18 && metrics.observed.some(row => row.includes(i))) {
+    diamond(ctx, xy, visibleTargets.has(i));
+    if (width > 650 && targets.length <= 18 && visibleTargets.has(i)) {
       label(ctx, "T" + (i + 1), [xy[0] + 8, xy[1] + 7], "#ffc46b", 10);
     }
   }
@@ -1307,6 +1316,7 @@ function niceBounds(values, options = {}) {
 }
 
 function drawPlot(canvasId, values, options) {
+  if (!visiblePlots.has(canvasId)) return;
   const canvas = $(canvasId);
   if (!canvas) return;
   const surface = canvasContext(canvas);
@@ -1373,7 +1383,8 @@ function plotValues() {
 }
 
 function drawPlots() {
-  if (!state.run) return;
+  if (!state.run || !visiblePlots.size) return;
+  lastPlotPaint = performance.now();
   const values = plotValues();
   const horizon = state.run.config.horizon;
   const rewardBounds = niceBounds(values.cumulativeSelected);
@@ -1564,8 +1575,7 @@ function renderAll() {
   state.selected = clamp(state.selected, 0, run.frames[state.frame].uav.length - 1);
   renderMap();
   updateMetrics();
-  drawPlots();
-  updateHistory();
+  if (!state.playing || performance.now() - lastPlotPaint >= 160) drawPlots();
   refreshControls();
 }
 
@@ -1689,7 +1699,8 @@ function init() {
     } else tooltip.style.display = "none";
   });
   $("world").addEventListener("mouseleave", () => { $("tooltip").style.display = "none"; });
-  for (const id of ["coveragePlot", "cumulativePlot", "nearestPlot", "neighborsPlot", "coverageChart", "rewardChart"]) {
+  for (const id of plotIds) {
+    plotObserver.observe($(id));
     $(id).addEventListener("mousemove", event => updatePlotHint(id, event));
     $(id).addEventListener("mouseleave", () => {
       const item = plotStore[id]; const hint = $(id + "Hint");

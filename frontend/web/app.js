@@ -16,6 +16,7 @@ function makeCard(entry) {
   const project = new URL('projects.html', document.baseURI);
   project.searchParams.set('project', entry.path);
   link.href = project.href;
+  link.target = '_top';
 
   const label = document.createElement('span');
   label.className = 'entry-tag';

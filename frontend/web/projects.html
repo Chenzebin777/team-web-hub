@@ -7,12 +7,12 @@
   <title>项目演示 · 空地协同目标跟踪论文展示</title>
   <link rel="stylesheet" href="styles.css?v=2">
   <script defer src="catalog.js"></script>
-  <script defer src="projects.js"></script>
+  <script defer src="projects.js?v=2"></script>
 </head>
 <body class="project-view">
   <header class="site-header">
     <nav class="wrap project-toolbar" aria-label="演示导航">
-      <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"></span>空地协同目标跟踪论文展示</a>
+      <a class="brand" href="./index.html" target="_top"><span class="brand-mark" aria-hidden="true"></span>空地协同目标跟踪论文展示</a>
       <label class="project-picker" for="project-select">
         <span>切换演示</span>
         <select id="project-select" disabled></select>
@@ -21,7 +21,6 @@
     </nav>
   </header>
   <main class="project-stage">
-    <iframe id="project-page" hidden></iframe>
     <section id="project-message" class="wrap project-message" aria-live="polite">
       <h1 id="project-title">项目演示</h1>
       <p id="project-note">选择一个演示。</p>

@@ -1,15 +1,10 @@
 const picker = document.querySelector('#project-select');
-const frame = document.querySelector('#project-page');
 const message = document.querySelector('#project-message');
 const direct = document.querySelector('#project-direct');
 const external = document.querySelector('#project-external');
 const title = document.querySelector('#project-title');
 const note = document.querySelector('#project-note');
-
-for (const entry of catalog) {
-  picker.add(new Option(`${entry.title} · ${entry.member}`, entry.url));
-}
-picker.disabled = catalog.length === 0;
+let frame;
 
 function showProject() {
   const selected = new URL(location.href).searchParams.get('project');
@@ -24,14 +19,18 @@ function showProject() {
   const url = new URL(entry.url, document.baseURI);
   const hostedHere = entry.url.startsWith('works/');
 
+  frame?.remove();
+  frame = null;
   direct.href = url.href;
   direct.hidden = !hostedHere;
   message.hidden = hostedHere;
-  frame.hidden = !hostedHere;
   external.hidden = hostedHere;
   if (hostedHere) {
+    frame = document.createElement('iframe');
+    frame.id = 'project-page';
     frame.title = entry.title;
     frame.src = url.href;
+    message.before(frame);
   } else {
     title.textContent = entry.title;
     note.textContent = entry.description || `${entry.member} 的演示托管在独立网站。`;
@@ -39,9 +38,25 @@ function showProject() {
   }
 }
 
-picker.addEventListener('change', () => {
-  const url = new URL(location.href);
-  url.searchParams.set('project', picker.value);
-  location.assign(url);
-});
-showProject();
+if (window.self !== window.top) {
+  document.querySelector('.site-header').hidden = true;
+  note.textContent = '请在主窗口打开项目演示。';
+  external.href = location.href;
+  external.target = '_top';
+  external.textContent = '在主窗口打开';
+  external.hidden = false;
+} else {
+  for (const entry of catalog) {
+    picker.add(new Option(`${entry.title} · ${entry.member}`, entry.url));
+  }
+  picker.disabled = catalog.length === 0;
+  picker.addEventListener('change', () => {
+    const url = new URL(location.href);
+    url.searchParams.set('project', picker.value);
+    if (url.href === location.href) return;
+    history.pushState(null, '', url);
+    showProject();
+  });
+  window.addEventListener('popstate', showProject);
+  showProject();
+}
