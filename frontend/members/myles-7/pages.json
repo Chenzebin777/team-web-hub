@@ -1,0 +1,11 @@
+{
+  "member": "Myles-7",
+  "pages": [
+    {
+      "title": "GenSwarm：多机器人集群行为生成与控制",
+      "category": "实验演示",
+      "description": "自由调节编队、跟随、围捕与避障参数，选中机器人观察控制向量与公式，对照运动轨迹、任务指标、速度与净间距曲线。",
+      "path": "genswarm/index.html"
+    }
+  ]
+}

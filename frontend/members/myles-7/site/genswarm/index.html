@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GenSwarm · 多机器人集群行为生成与控制</title>
+    <link rel="stylesheet" href="styles.css?v=2608ae53ac" />
+    <link rel="stylesheet" href="principle.css?v=c397507e58" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg
+          width="35"
+          height="35"
+          viewBox="0 0 36 36"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <path
+            d="M18 3 33 14 27 31H9L3 14Z M18 3V18L3 14M33 14 18 18 9 31M18 18 27 31"
+          />
+          <g fill="#52e4ff">
+            <circle cx="18" cy="3" r="2" />
+            <circle cx="33" cy="14" r="2" />
+            <circle cx="27" cy="31" r="2" />
+            <circle cx="9" cy="31" r="2" />
+            <circle cx="3" cy="14" r="2" />
+          </g></svg
+        >GenSwarm <small>多机器人集群行为生成与控制</small>
+      </h1>
+      <button id="jump">轨迹与曲线 ↓</button>
+    </header>
+    <nav aria-label="场景"></nav>
+    <main>
+      <aside id="controls">
+        <div class="row">
+          <h2 id="controlTitle">实验参数</h2>
+          <button id="defaults">恢复默认</button
+          ><button id="closePanel">收起</button>
+        </div>
+        <div id="inputs"></div>
+        <p id="note"></p>
+        <div id="notice" role="status"></div>
+        <div id="special"></div>
+      </aside>
+      <section id="stage">
+        <div class="row">
+          <button id="collapse" aria-label="收起参数" title="收起参数">
+            ◧
+          </button>
+          <h2 id="scene"></h2>
+          <span id="badge"></span>
+          <button id="quick" aria-controls="controls" aria-expanded="false">
+            调参</button
+          ><span id="clock"></span>
+        </div>
+        <div id="map">
+          <div class="camera">
+            <button id="fit" title="适应集群范围">适应</button
+            ><button id="minus" aria-label="缩小">−</button
+            ><button id="zoom" title="恢复视角">100%</button
+            ><button id="plus" aria-label="放大视角">＋</button
+            ><button id="follow" aria-pressed="false">跟随</button>
+          </div>
+          <div id="overlay"></div>
+          <canvas id="world" aria-label="仿真轨迹，点击机器人查看原理"></canvas>
+        </div>
+        <div id="legend"></div>
+        <div class="row tools">
+          <button id="play">暂停</button><button id="oneStep">单步</button
+          ><button id="restart">重置</button
+          ><select id="rate" aria-label="播放倍速">
+            <option>0.25×</option>
+            <option>0.5×</option>
+            <option selected>1×</option>
+            <option>2×</option></select
+          ><label><input id="trails" type="checkbox" checked />轨迹</label
+          ><label><input type="checkbox" id="guides" />辅助线</label
+          ><button id="expand">放大</button>
+        </div>
+      </section>
+      <aside id="info">
+        <div class="row">
+          <h2>实时原理</h2>
+          <select id="agent" aria-label="选中机器人"></select>
+        </div>
+        <div class="summary">
+          <p id="brief"></p>
+          <div id="limits"></div>
+        </div>
+        <div class="skillArea">
+          <h3>控制过程 <span>点选查看</span></h3>
+          <div class="network" id="miniGraph"></div>
+        </div>
+        <div id="calculation">
+          <h3 id="law"></h3>
+          <div id="formula"></div>
+          <p id="explain"></p>
+        </div>
+        <div class="result">
+          <div class="row">
+            <span id="indicator"></span><b id="reading"></b>
+          </div>
+          <div class="row">
+            <span id="signal"></span><span id="extraMetric"></span>
+          </div>
+        </div>
+        <button id="detail">查看论文与技能图 ↗</button>
+      </aside>
+    </main>
+    <section id="analysis" tabindex="-1" aria-label="轨迹与实时曲线">
+      <div class="row chartsHead">
+        <h2>轨迹与实时曲线</h2>
+        <select id="chartAgent" aria-label="分析机器人"></select>
+        <select id="windowSize" aria-label="时间窗口">
+          <option value="15">最近 15 秒</option>
+          <option value="30" selected>最近 30 秒</option>
+          <option value="60">最近 60 秒</option>
+        </select>
+        <button id="compare" aria-pressed="false">保留本轮对比</button
+        ><button id="freeze">暂停</button><button id="back">返回仿真 ↑</button>
+      </div>
+      <p id="hint">
+        在曲线上移动指针，同步查看对应时刻的位置与读数。实线为选中机器人，虚线为集群平均值，净间距图取集群最小值。
+      </p>
+      <div id="changes"></div>
+      <div id="charts"></div>
+    </section>
+    <dialog id="paper" aria-labelledby="paperTitle">
+      <div class="paperBar">
+        <h2 id="paperTitle">GenSwarm · 任务到控制</h2>
+        <span id="context"></span
+        ><select id="paperAgent" aria-label="流程图机器人"></select
+        ><button id="hold">暂停</button
+        ><button id="dismiss" aria-label="关闭流程图">关闭 ×</button>
+      </div>
+      <div class="sheet">
+        <div class="mission">
+          <h3><i>A</i>任务</h3>
+          <p id="command"></p>
+          <h3><i>B</i>约束</h3>
+          <div id="pool"></div>
+        </div>
+        <div class="paperGrid">
+          <div class="flow">
+            <h3><i>C</i>技能依赖 <span>选择节点查看计算</span></h3>
+            <div id="bigGraph" class="network"></div>
+            <p id="scope"></p>
+          </div>
+          <div class="math">
+            <h3>
+              <i>D</i><strong id="currentLaw"></strong
+              ><span id="magnitude"></span>
+            </h3>
+            <canvas
+              id="diagram"
+              aria-label="当前技能的几何关系与速度向量"
+            ></canvas>
+            <div id="vectorKey"></div>
+            <div id="equation"></div>
+            <p id="reason"></p>
+          </div>
+        </div>
+        <div class="exp">
+          <h3><i>E</i>实验反馈 <span id="stamp"></span></h3>
+          <div class="evaluation">
+            <canvas id="sequence" aria-label="仿真时序图"></canvas>
+            <div>
+              <strong id="outcome"></strong>
+              <p id="assessment"></p>
+            </div>
+          </div>
+        </div>
+        <details id="source">
+          <summary>对应函数、伪代码与复现记录</summary>
+          <div class="codeFlow">
+            <div>本地实验函数<code id="fn"></code></div>
+            <div>
+              当前浏览器仿真
+              <pre id="algorithm"></pre>
+            </div>
+          </div>
+          <p id="reviews"></p>
+          <p>
+            论文中的改进过程　生成代码 → 代码检查 → 仿真或实机实验 →
+            视觉语言模型或人工评估 → 调整策略
+          </p>
+        </details>
+      </div>
+      <footer>
+        图中数值由浏览器简化仿真计算。函数和步骤次数取自本地复现记录。实机实验与模型评审仅作说明。<a
+          href="https://github.com/WindyLab/GenSwarm"
+          target="_blank"
+          rel="noopener"
+          >论文与源码 ↗</a
+        >
+      </footer>
+    </dialog>
+    <script src="js/model.js?v=8406c72848"></script>
+    <script src="js/view.js?v=859a89018a"></script>
+    <script src="js/charts.js?v=3cfd717e75"></script>
+    <script src="js/principle.js?v=1b6ffc7873"></script>
+    <script src="js/app.js?v=78563e4b96"></script>
+  </body>
+</html>
