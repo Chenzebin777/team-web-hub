@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2018 IDT｜微型无人机集群协同搜索</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="page-header">
+  <div><p class="eyebrow">2018 IDT · ALFEO ET AL.</p><h1>不完美传感器条件下的微型无人机集群协同搜索</h1><p class="subtitle">论文结果展示 / 固定候选点重复观测教学实验</p></div>
+  <span class="status" id="status" role="status">就绪</span>
+</header>
+<main>
+  <section class="panel trajectory-panel" aria-label="轨迹记录回放">
+    <div class="section-head"><div><span class="kicker">坐标记录可视化</span><h2>二维轨迹回放</h2></div><span class="light-tag" id="trajectorySource">固定路线示例</span></div>
+    <div class="trajectory-grid">
+      <aside class="trajectory-control">
+        <label for="trajectoryFile">导入轨迹 CSV</label>
+        <input id="trajectoryFile" type="file" accept=".csv,text/csv">
+        <p class="small">CSV 表头为 time,id,x,y。轨迹记录使用相同的时间及坐标单位。</p>
+        <button id="trajectoryExample">载入固定路线示例</button>
+        <label for="trajectorySpeed">回放速度 <output id="trajectorySpeedLabel">8 帧/秒</output></label>
+        <input id="trajectorySpeed" type="range" min="1" max="24" value="8">
+        <div class="button-row"><button id="trajectoryPlay" class="primary">播放</button><button id="trajectoryPause" disabled>暂停</button></div>
+        <button id="trajectoryReset">回到起点</button>
+        <p id="trajectoryMessage" class="small" role="status">当前数据为预设路线点，仅用于演示坐标回放。</p>
+      </aside>
+      <div class="trajectory-center">
+        <svg id="trajectoryPlot" class="chart" viewBox="0 0 600 420" role="img" aria-label="二维坐标记录回放图"></svg>
+        <label for="trajectoryProgress">记录帧 <output id="trajectoryProgressLabel"></output></label>
+        <input id="trajectoryProgress" type="range" min="0" max="1" value="0">
+      </div>
+      <aside class="trajectory-stats">
+        <h3>回放状态</h3>
+        <div class="metric"><span>当前状态</span><strong id="trajectoryStatus">就绪</strong></div>
+        <div class="metric"><span>记录时间</span><strong id="trajectoryTime">—</strong></div>
+        <div class="metric"><span>记录帧</span><strong id="trajectoryFrame">—</strong></div>
+        <div class="metric"><span>轨迹数量</span><strong id="trajectoryCount">—</strong></div>
+        <h3 class="matrix-title">最近记录位置</h3>
+        <div class="table-scroll"><table class="trajectory-table"><thead><tr><th>ID</th><th>X</th><th>Y</th><th>时间</th></tr></thead><tbody id="trajectoryPositions"></tbody></table></div>
+        <p class="small">SCIADRO 实际飞行坐标待提供。上图默认示例为预设路线点。</p>
+      </aside>
+    </div>
+  </section>
+  <section class="dashboard" aria-label="教学实验">
+    <aside class="panel controls">
+      <h2>实验设置</h2>
+      <label for="mode">实验模式</label>
+      <select id="mode"><option value="recorded">Python 实验记录回放</option><option value="live">新运行 · 单点观测</option></select>
+      <label for="observations">每次观测次数</label>
+      <select id="observations"><option>1</option><option selected>3</option><option>5</option></select>
+      <div id="runSettings" hidden>
+        <label for="seed">随机种子</label><input id="seed" type="number" min="0" max="4294967295" step="1" value="2026">
+        <label for="trials">实验次数</label><input id="trials" type="number" min="20" max="5000" step="2" value="2000">
+      </div>
+      <div class="assumptions"><span>单次真阳性率 <b>80%</b></span><span>单次误报率 <b>20%</b></span><span>判定规则 <b>多数票</b></span></div>
+      <label for="speed">播放速度 <output id="speedLabel">200 条/秒</output></label>
+      <input id="speed" type="range" min="25" max="500" step="25" value="200">
+      <button id="start" class="primary">开始运行 / 回放</button>
+      <div class="button-row"><button id="pause" disabled>暂停</button><button id="resume" disabled>继续</button></div>
+      <div class="button-row"><button id="stop" disabled>停止</button><button id="resetRun">重置</button></div>
+      <hr><h3>数据导出</h3>
+      <button id="csv">下载本轮 CSV</button><button id="json">下载本轮 JSON</button>
+      <p class="small">独立的固定候选点观测模型。仿真状态和数据由当前记录或浏览器计算产生。</p>
+    </aside>
+    <section class="panel visual">
+      <div class="section-head"><div><span class="kicker">观测过程</span><h2>固定候选点 · 重复观测</h2></div><span class="light-tag" id="source">Python 记录</span></div>
+      <div class="scene">
+        <div class="scene-inner">
+          <div class="candidate"><span class="candidate-icon" id="candidate">?</span><span>固定候选位置</span><span class="muted" id="truth">等待开始</span></div>
+          <div class="observations"><div class="observation-label">传感器独立观测</div><div class="sensor-list" id="sensors"></div><div class="muted" id="vote">观测结果待显示</div></div>
+          <div class="decision" id="decision"><span class="decision-icon" id="decisionIcon">…</span><span id="decisionText">等待判定</span><small id="verdict">等待观测结果</small></div>
+        </div>
+      </div>
+      <div class="seek"><label for="progress">进度 <output id="progressLabel">0 / 2000</output></label><input id="progress" type="range" min="0" max="2000" value="0" aria-label="回放进度"></div>
+      <div class="mini-grid">
+        <section class="plot-panel"><h3>累计准确率</h3><svg id="accuracyChart" class="chart" viewBox="0 0 420 180" role="img" aria-label="随实验次数累计的准确率"></svg></section>
+        <section class="plot-panel"><h3>累计误报率</h3><svg id="falseChart" class="chart" viewBox="0 0 420 180" role="img" aria-label="随实验次数累计的误报率"></svg></section>
+      </div>
+      <p class="small">观测状态展示的是单个固定位置的真值、观测序列与多数票结果。论文的搜索时间数据见下方。</p>
+    </section>
+    <aside class="panel metrics">
+      <h2>当前实验</h2>
+      <div class="metric"><span>已处理次数</span><strong id="processed">0 / 2000</strong></div>
+      <div class="metric"><span>准确率</span><strong id="accuracy">—</strong></div>
+      <div class="metric"><span>真阳性率</span><strong id="tpr">—</strong></div>
+      <div class="metric"><span>误报率</span><strong id="fpr">—</strong></div>
+      <div class="metric"><span>正确判定</span><strong id="correct">0</strong></div>
+      <div class="metric"><span>错误判定</span><strong id="incorrect">0</strong></div>
+      <h3 class="matrix-title">混淆矩阵 <span>累计次数</span></h3>
+      <table class="matrix"><thead><tr><th></th><th>确认</th><th>未确认</th></tr></thead><tbody><tr><th>存在</th><td id="tp">0</td><td id="fn">0</td></tr><tr><th>不存在</th><td id="fp">0</td><td id="tn">0</td></tr></tbody></table>
+      <div class="progress-wrap"><div id="progressBar"></div></div>
+      <p class="small">准确率 = 正确判定 / 已处理次数。误报率 = 假阳性 / 真值不存在的次数。</p>
+      <hr><h3>NetLogo 模型</h3>
+      <img src="snapshot.jpg" alt="SCIADRO 项目公开仿真截图" class="snapshot">
+      <p class="small">SCIADRO 公开截图 · 论文原始仿真背景资料。连续位置轨迹尚未提供。</p>
+    </aside>
+  </section>
+  <section class="panel history">
+    <div class="section-head"><h2>本次打开页面的实验记录</h2><span class="light-tag">本地会话</span></div>
+    <div class="table-scroll"><table><thead><tr><th>模式</th><th>种子</th><th>观测次数</th><th>已处理</th><th>准确率</th><th>误报率</th><th>状态</th><th>操作</th></tr></thead><tbody id="history"></tbody></table></div>
+  </section>
+  <section class="panel paper">
+    <div class="section-head"><div><span class="kicker">已发表的实验数据</span><h2>论文表 2 · 三种搜索策略对照</h2></div><span class="light-tag">Alfeo 等，2018</span></div>
+    <div class="paper-grid">
+      <div class="paper-controls">
+        <label for="scene">场景</label><select id="scene"><option>Field</option><option>Dumps</option><option>Urban</option><option>Urban Mines</option></select>
+        <label for="redundancy">观测冗余</label><select id="redundancy"><option>1</option><option selected>3</option><option>5</option></select>
+        <label for="strategy">搜索策略</label><select id="strategy"><option>R</option><option>S</option><option selected>S+F</option></select>
+        <button id="downloadPaper">下载本场景 CSV</button><p class="small">R 随机飞行；S 数字信息素；S+F 信息素与群集运动。</p>
+      </div>
+      <svg id="paperChart" class="chart" viewBox="0 0 680 330" role="img" aria-label="论文完成时间对比"></svg>
+      <div class="paper-stats"><div class="metric"><span>平均完成时间</span><strong id="mean"></strong></div><div class="metric"><span>95% CI 半宽</span><strong id="ci"></strong></div><div class="metric"><span>每组试验次数</span><strong>10</strong></div><div class="metric"><span>目标确认条件</span><strong>95%</strong></div><p class="small" id="paperSubtitle"></p></div>
+    </div>
+    <h3>论文实验汇总记录 <span class="kicker" id="paperCount"></span></h3>
+    <div class="table-scroll"><table><thead><tr><th>场景</th><th>策略</th><th>观测冗余</th><th>平均完成时间</th><th>95% CI 半宽</th><th>数据来源</th></tr></thead><tbody id="paperRows"></tbody></table></div>
+  </section>
+  <footer><p>资料来源：<a href="https://doi.org/10.3233/IDT-170317" target="_blank" rel="noopener">论文 DOI</a> · <a href="https://github.com/mlpi-unipi/drones-swarm" target="_blank" rel="noopener">SCIADRO 项目</a> · Python 逐次实验记录（种子 2026）。浏览器新运行基于同一固定位置教学假设。</p></footer>
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="trajectory.js"></script>
+</body>
+</html>
